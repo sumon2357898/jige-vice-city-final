@@ -393,6 +393,10 @@
     #hp-text { order:5; width:140px; font-size:10px; color:#e5e7eb; text-shadow:0 1px 3px #000; }
     #status-panel .bar-wrap { order:6; width:140px; height:5px; border-radius:2px; background:rgba(0,0,0,.55); border:1px solid rgba(255,255,255,.35); }
     #hp-bar { background:#57d977; }
+    #hp-bar.heal-flash { filter:brightness(1.9); }
+    #heal-float { position:fixed; right:26px; top:118px; z-index:60; color:#4ade80; font-size:22px; font-weight:900; text-shadow:0 2px 8px #000; opacity:0; pointer-events:none; }
+    #heal-float.show { animation:healFloat 1.4s ease-out; }
+    @keyframes healFloat { 0%{opacity:0;transform:translateY(8px)} 18%{opacity:1} 100%{opacity:0;transform:translateY(-26px)} }
     #btn-use-medkit { order:7; width:140px; background:rgba(0,0,0,.45); padding:3px 7px; }
     #btn-pause { position:absolute; top:max(10px,env(safe-area-inset-top,10px)); left:max(12px,env(safe-area-inset-left,12px)); width:42px; height:42px; border-radius:50%; border:2px solid rgba(255,255,255,.55); background:rgba(8,10,14,.62); color:#fff; font-size:15px; font-weight:900; letter-spacing:2px; cursor:pointer; pointer-events:auto; text-shadow:0 1px 3px #000; }
     #btn-pause:active { transform:scale(.94); }
@@ -483,9 +487,10 @@
       </div>
       <button id="btn-use-medkit" class="medkit-use-btn" title="使用急救包回血 (Q)">
         <span>💊 急救包 (Q)</span>
-        <span id="medkit-count">0 個</span>
+        <span id="medkit-count">1 個</span>
       </button>
     </div>
+    <div id="heal-float">+75</div>
 
     <div id="minimap-wrap" class="hud-interactive" title="點擊打開全城地圖 (M)">
       <canvas id="minimap-canvas" width="150" height="150"></canvas>
@@ -777,9 +782,25 @@ M9Rtq4f/p/KpgHXfDlms8kc21KP2YwhQQWFlKJ++qsLZVn42p53pyoRdZPld+1MwgVT2dgFenElexQc8
       <div class="shop-item">
         <div>
           <div style="font-size:15px; font-weight:800; color:#f8fafc;">💊 戰術急救包</div>
-          <div style="font-size:12px; color:#94a3b8; margin-top:2px;">按 [Q] 或點擊血條下方按鈕使用，恢復 +60 生命值</div>
+          <div style="font-size:12px; color:#94a3b8; margin-top:2px;">按 [Q] 使用，恢復 +75 生命值（脫戰10秒後還會慢慢回血到一半）</div>
         </div>
-        <button id="btn-buy-medkit" class="shop-buy-btn">$200 購買</button>
+        <button id="btn-buy-medkit" class="shop-buy-btn">$80 購買</button>
+      </div>
+
+      <div class="shop-item">
+        <div>
+          <div style="font-size:15px; font-weight:800; color:#f8fafc;">🍜 茶餐廳套餐</div>
+          <div style="font-size:12px; color:#94a3b8; margin-top:2px;">買了馬上吃，立即恢復 +40 生命值</div>
+        </div>
+        <button id="btn-buy-meal" class="shop-buy-btn">$30 吃一份</button>
+      </div>
+
+      <div class="shop-item">
+        <div>
+          <div style="font-size:15px; font-weight:800; color:#f8fafc;">🥤 汽水</div>
+          <div style="font-size:12px; color:#94a3b8; margin-top:2px;">買了馬上喝，立即恢復 +15 生命值</div>
+        </div>
+        <button id="btn-buy-soda" class="shop-buy-btn">$10 喝一罐</button>
       </div>
 
       <div class="shop-item">
@@ -1618,7 +1639,8 @@ M9Rtq4f/p/KpgHXfDlms8kc21KP2YwhQQWFlKJ++qsLZVn42p53pyoRdZPld+1MwgVT2dgFenElexQc8
       wantedTimer: 0,
       currentWep: 0,
       ammo: [12, 30, 6, 0],
-      medkits: 0,
+      medkits: 1,
+      sinceDamage: 999,
       grenades: 0,
       shopOpen: false,
       reloading: false,
@@ -1653,7 +1675,10 @@ M9Rtq4f/p/KpgHXfDlms8kc21KP2YwhQQWFlKJ++qsLZVn42p53pyoRdZPld+1MwgVT2dgFenElexQc8
       switchT: 1, switchFrom: null, recoil: 0, pumpT: 1, throwT: 1, grenadeHideT: 0,
       armRx: -1.28, armRz: 0.05, elbowR: -0.1, armLx: 0, armLz: -0.09, elbowL: -0.22, bodyYaw: 0
     };
-    let muzzleLight, muzzleMesh, missionBeacon, navGroup;
+    let muzzleLight, muzzleMesh, missionBeacon, navGroup, navRouteGroup, navBeacon;
+    let navRoute = [];
+    let navRouteTimer = 0;
+    let navChevronOffset = 0;
     let gpsRoute = [];
     let gpsTimer = 0;
     const colliders = [];     // { minX, maxX, minZ, maxZ, h }
@@ -1746,6 +1771,23 @@ M9Rtq4f/p/KpgHXfDlms8kc21KP2YwhQQWFlKJ++qsLZVn42p53pyoRdZPld+1MwgVT2dgFenElexQc8
       scene.add(missionBeacon);
       navGroup = new THREE.Group();
       scene.add(navGroup);
+      navRouteGroup = new THREE.Group();
+      scene.add(navRouteGroup);
+      navBeacon = new THREE.Group();
+      const navPillar = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.6, 1.6, 30, 16, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false })
+      );
+      navPillar.position.y = 15;
+      const navRing = new THREE.Mesh(
+        new THREE.RingGeometry(2.2, 3.1, 32),
+        new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })
+      );
+      navRing.rotation.x = -Math.PI / 2;
+      navRing.position.y = 0.12;
+      navBeacon.add(navPillar, navRing);
+      navBeacon.visible = false;
+      scene.add(navBeacon);
       updateMissionBeacon();
 
       spawnCars();
@@ -3257,10 +3299,26 @@ M9Rtq4f/p/KpgHXfDlms8kc21KP2YwhQQWFlKJ++qsLZVn42p53pyoRdZPld+1MwgVT2dgFenElexQc8
     // =========================================================
     // 10. WEAPONS, SHOOTING & EFFECTS
     // =========================================================
+    function healPlayer(amount, label) {
+      const before = state.hp;
+      state.hp = Math.min(state.maxHp, state.hp + amount);
+      const gained = Math.round(state.hp - before);
+      if (gained > 0) {
+        const el = document.getElementById('heal-float');
+        if (el) { el.textContent = `+${gained}`; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
+        const bar = document.getElementById('hp-bar');
+        if (bar) { bar.classList.add('heal-flash'); setTimeout(() => bar.classList.remove('heal-flash'), 450); }
+      }
+      AudioSys.playPickup();
+      updateHUD();
+      if (label) showToast(label.replace('{n}', gained));
+      return gained;
+    }
+
     function useMedkit() {
       if (state.wasted || state.paused) return;
       if (state.medkits <= 0) {
-        showToast('沒有急救包，請先在商店購買！');
+        showToast('沒有急救包，請先在商店購買（$80）！');
         return;
       }
       if (state.hp >= state.maxHp) {
@@ -3268,10 +3326,14 @@ M9Rtq4f/p/KpgHXfDlms8kc21KP2YwhQQWFlKJ++qsLZVn42p53pyoRdZPld+1MwgVT2dgFenElexQc8
         return;
       }
       state.medkits--;
-      state.hp = Math.min(state.maxHp, state.hp + 60);
-      AudioSys.playPickup();
-      updateHUD();
-      showToast('已使用急救包，生命值 +60！');
+      healPlayer(75, '已使用急救包，生命值 +{n}！');
+    }
+
+    function buyFood(price, heal, name) {
+      if (state.hp >= state.maxHp) { showToast('生命值已滿，別浪費錢啦'); return; }
+      if (state.cash < price) { showToast(`現金不足 $${price}！`); return; }
+      state.cash -= price;
+      healPlayer(heal, `${name}，生命值 +{n}！`);
     }
 
     function throwGrenade() {
@@ -3551,31 +3613,67 @@ M9Rtq4f/p/KpgHXfDlms8kc21KP2YwhQQWFlKJ++qsLZVn42p53pyoRdZPld+1MwgVT2dgFenElexQc8
     }
 
     function computeGPSRoute(startPos, targetPt) {
-      const pts = [];
+      // Shortest path on the road grid (Dijkstra over intersections),
+      // so the route never backtracks or cuts through buildings.
       const roadStart = snapToNearestRoadPoint(startPos.x, startPos.z);
       const roadEnd = snapToNearestRoadPoint(targetPt.x, targetPt.z);
-
-      pts.push({ x: startPos.x, z: startPos.z });
-      pts.push(roadStart);
-
-      const sNode = nearestIntersection(roadStart.x, roadStart.z);
-      const eNode = nearestIntersection(roadEnd.x, roadEnd.z);
-
-      // Walk grid intersections along X then Z (or Z then X, pick closer to roadStart)
-      let curX = sNode.ix, curZ = sNode.iz;
-      pts.push({ x: curX * BLOCK_SIZE, z: curZ * BLOCK_SIZE });
-      while (curX !== eNode.ix) {
-        curX += curX < eNode.ix ? 1 : -1;
-        pts.push({ x: curX * BLOCK_SIZE, z: curZ * BLOCK_SIZE });
+      const key = (i, j) => i + ',' + j;
+      const segEnds = (pt) => {
+        // Endpoints of the road segment the snapped point lies on.
+        const onVertical = Math.abs(pt.x / BLOCK_SIZE - Math.round(pt.x / BLOCK_SIZE)) < 0.01;
+        if (onVertical) {
+          const i = Math.round(pt.x / BLOCK_SIZE);
+          const j0 = Math.max(-GRID_HALF, Math.floor(pt.z / BLOCK_SIZE));
+          return [{ i, j: j0 }, { i, j: Math.min(GRID_HALF, j0 + 1) }];
+        }
+        const j = Math.round(pt.z / BLOCK_SIZE);
+        const i0 = Math.max(-GRID_HALF, Math.floor(pt.x / BLOCK_SIZE));
+        return [{ i: i0, j }, { i: Math.min(GRID_HALF, i0 + 1), j }];
+      };
+      const dist = {}, prev = {}, visited = {};
+      const pq = [];
+      for (const n of segEnds(roadStart)) {
+        const d = Math.hypot(n.i * BLOCK_SIZE - roadStart.x, n.j * BLOCK_SIZE - roadStart.z);
+        if (dist[key(n.i, n.j)] === undefined || d < dist[key(n.i, n.j)]) {
+          dist[key(n.i, n.j)] = d; prev[key(n.i, n.j)] = null; pq.push([d, n.i, n.j]);
+        }
       }
-      while (curZ !== eNode.iz) {
-        curZ += curZ < eNode.iz ? 1 : -1;
-        pts.push({ x: curX * BLOCK_SIZE, z: curZ * BLOCK_SIZE });
+      const endNodes = segEnds(roadEnd);
+      while (pq.length) {
+        pq.sort((a, b) => a[0] - b[0]);
+        const [d, i, j] = pq.shift();
+        const k = key(i, j);
+        if (visited[k]) continue;
+        visited[k] = true;
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const ni = i + di, nj = j + dj;
+          if (ni < -GRID_HALF || ni > GRID_HALF || nj < -GRID_HALF || nj > GRID_HALF) continue;
+          const nd = d + BLOCK_SIZE, nk = key(ni, nj);
+          if (dist[nk] === undefined || nd < dist[nk]) {
+            dist[nk] = nd; prev[nk] = k; pq.push([nd, ni, nj]);
+          }
+        }
       }
-
-      pts.push(roadEnd);
-      pts.push({ x: targetPt.x, z: targetPt.z });
-      return pts;
+      let bestEnd = null, bestTotal = Infinity;
+      for (const n of endNodes) {
+        const total = (dist[key(n.i, n.j)] ?? Infinity) +
+          Math.hypot(n.i * BLOCK_SIZE - roadEnd.x, n.j * BLOCK_SIZE - roadEnd.z);
+        if (total < bestTotal) { bestTotal = total; bestEnd = n; }
+      }
+      const nodes = [];
+      let cur = bestEnd ? key(bestEnd.i, bestEnd.j) : null;
+      while (cur) {
+        const [i, j] = cur.split(',').map(Number);
+        nodes.unshift({ x: i * BLOCK_SIZE, z: j * BLOCK_SIZE });
+        cur = prev[cur];
+      }
+      return [
+        { x: startPos.x, z: startPos.z },
+        roadStart,
+        ...nodes,
+        roadEnd,
+        { x: targetPt.x, z: targetPt.z }
+      ];
     }
 
     function createBlueLongArrowMesh() {
@@ -3631,6 +3729,130 @@ M9Rtq4f/p/KpgHXfDlms8kc21KP2YwhQQWFlKJ++qsLZVn42p53pyoRdZPld+1MwgVT2dgFenElexQc8
         }
       }
     }
+
+    // --- Manual map marker: glowing ground GPS route along roads ---
+    let navChevrons = [];
+    let navRouteCum = [];
+    let navRouteLen = 0;
+    const navRibbonMat = () => new THREE.MeshBasicMaterial({
+      color: 0xa855f7, transparent: true, opacity: 0.5, side: THREE.DoubleSide,
+      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2
+    });
+    const navChevronMat = () => new THREE.MeshBasicMaterial({
+      color: 0xe9d5ff, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false
+    });
+
+    function simplifyRoute(pts) {
+      const out = [];
+      for (const pt of pts) {
+        const last = out[out.length - 1];
+        if (!last || Math.hypot(pt.x - last.x, pt.z - last.z) > 0.6) out.push({ x: pt.x, z: pt.z });
+      }
+      for (let i = out.length - 2; i > 0; i--) {
+        const a = out[i - 1], b = out[i], c = out[i + 1];
+        const cross = (b.x - a.x) * (c.z - b.z) - (b.z - a.z) * (c.x - b.x);
+        if (Math.abs(cross) < 0.01) out.splice(i, 1);
+      }
+      return out;
+    }
+
+    function refreshNavRoute() {
+      if (!navRouteGroup) return;
+      while (navRouteGroup.children.length > 0) {
+        const child = navRouteGroup.children[0];
+        navRouteGroup.remove(child);
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) child.material.dispose();
+      }
+      navChevrons = [];
+      navRoute = [];
+      navRouteCum = [];
+      navRouteLen = 0;
+      if (!state.navMarker) { if (navBeacon) navBeacon.visible = false; return; }
+
+      navRoute = simplifyRoute(computeGPSRoute(state.playerPos, state.navMarker));
+      if (navRoute.length < 2) { if (navBeacon) navBeacon.visible = false; return; }
+
+      // Cumulative lengths for chevron animation
+      navRouteCum = [0];
+      for (let i = 1; i < navRoute.length; i++) {
+        navRouteLen += Math.hypot(navRoute[i].x - navRoute[i - 1].x, navRoute[i].z - navRoute[i - 1].z);
+        navRouteCum.push(navRouteLen);
+      }
+
+      // Glowing ribbon strip hugging the road surface
+      const halfW = 0.85;
+      const verts = [], idx = [];
+      navRoute.forEach((pt, i) => {
+        const prev = navRoute[Math.max(0, i - 1)], next = navRoute[Math.min(navRoute.length - 1, i + 1)];
+        let dx = next.x - prev.x, dz = next.z - prev.z;
+        const len = Math.hypot(dx, dz) || 1;
+        dx /= len; dz /= len;
+        verts.push(pt.x - dz * halfW, 0.07, pt.z + dx * halfW, pt.x + dz * halfW, 0.07, pt.z - dx * halfW);
+        if (i > 0) {
+          const a = (i - 1) * 2;
+          idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+        }
+      });
+      const ribbonGeo = new THREE.BufferGeometry();
+      ribbonGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      ribbonGeo.setIndex(idx);
+      const ribbon = new THREE.Mesh(ribbonGeo, navRibbonMat());
+      ribbon.renderOrder = 5;
+      navRouteGroup.add(ribbon);
+
+      // Flowing chevrons pointing along the route
+      const chevShape = new THREE.Shape();
+      chevShape.moveTo(0, 1.15); chevShape.lineTo(-0.85, -0.55); chevShape.lineTo(0, -0.05); chevShape.lineTo(0.85, -0.55);
+      chevShape.closePath();
+      const chevGeo = new THREE.ShapeGeometry(chevShape);
+      const count = Math.max(2, Math.min(40, Math.floor(navRouteLen / 8)));
+      for (let i = 0; i < count; i++) {
+        const mesh = new THREE.Mesh(chevGeo, navChevronMat());
+        mesh.rotation.x = Math.PI / 2;
+        mesh.renderOrder = 6;
+        navRouteGroup.add(mesh);
+        navChevrons.push({ mesh, baseDist: (i / count) * navRouteLen });
+      }
+      positionNavChevrons();
+
+      if (navBeacon) {
+        navBeacon.position.set(state.navMarker.x, 0, state.navMarker.z);
+        navBeacon.visible = true;
+      }
+    }
+
+    function routePointAt(dist) {
+      if (navRoute.length < 2 || navRouteLen <= 0) return null;
+      let d = ((dist % navRouteLen) + navRouteLen) % navRouteLen;
+      let i = 1;
+      while (i < navRouteCum.length - 1 && navRouteCum[i] < d) i++;
+      const segLen = (navRouteCum[i] - navRouteCum[i - 1]) || 1;
+      const t = (d - navRouteCum[i - 1]) / segLen;
+      const a = navRoute[i - 1], b = navRoute[i];
+      return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, yaw: Math.atan2(b.x - a.x, b.z - a.z) };
+    }
+
+    function positionNavChevrons() {
+      for (const c of navChevrons) {
+        const pt = routePointAt(c.baseDist + navChevronOffset);
+        if (!pt) continue;
+        c.mesh.position.set(pt.x, 0.1, pt.z);
+        c.mesh.rotation.order = 'YXZ';
+        c.mesh.rotation.set(Math.PI / 2, pt.yaw, 0);
+      }
+    }
+
+    function clearNavMarker(arrived) {
+      state.navMarker = null;
+      refreshNavRoute();
+      if (arrived) showToast('✅ 已到達目的地');
+    }
+    window.__refreshNavRoute = refreshNavRoute;
+    window.__addWanted = addWanted;
+    window.__healPlayer = healPlayer;
+    window.__buyFood = buyFood;
+    window.__navRoute = () => navRoute;
 
     function updateMissionBeacon() {
       if (!missionBeacon) return;
@@ -3753,14 +3975,15 @@ M9Rtq4f/p/KpgHXfDlms8kc21KP2YwhQQWFlKJ++qsLZVn42p53pyoRdZPld+1MwgVT2dgFenElexQc8
       // No police wanted level during early tutorial chapters (Ch 1-3)
       if (state.gameMode === 'story' && !state.storyDone && state.missionIdx < 3) return;
       const prev = Math.floor(state.wanted);
-      state.wanted = Math.min(5, state.wanted + amount);
-      state.wantedTimer = 22;
+      // Sensitivity halved: crimes accumulate wanted much more slowly.
+      state.wanted = Math.min(5, state.wanted + amount * 0.5);
+      state.wantedTimer = 12;
       const now = Math.floor(state.wanted);
       if (now > prev) {
         showToast(`通緝等級提升至 ${now} 星！`);
         // Spawn police officers if wanted >= 1
         const policeCount = npcs.filter(n => n.isPolice && !n.dead).length;
-        const needed = now * 3;
+        const needed = now * 2;
         for (let k = policeCount; k < needed; k++) {
           spawnSingleNPC(true);
         }
@@ -3770,6 +3993,7 @@ M9Rtq4f/p/KpgHXfDlms8kc21KP2YwhQQWFlKJ++qsLZVn42p53pyoRdZPld+1MwgVT2dgFenElexQc8
 
     function takeDamage(amount, reason = '你在交火中倒下了') {
       if (state.wasted || state.godMode) return;
+      state.sinceDamage = 0;
       state.hp = Math.max(0, state.hp - amount);
       updateHUD();
       if (state.hp <= 0) {
@@ -4034,10 +4258,32 @@ M9Rtq4f/p/KpgHXfDlms8kc21KP2YwhQQWFlKJ++qsLZVn42p53pyoRdZPld+1MwgVT2dgFenElexQc8
         if (missionBeacon && missionBeacon.visible) {
           missionBeacon.rotation.y += dt * 1.8;
         }
+        // Out-of-combat regen: 10s without damage, slow heal up to 50%
+        // (slower while wanted, so hiding still matters).
+        const regenDt = Math.min(rawDt, 0.25);
+        state.sinceDamage += regenDt;
+        if (!state.wasted && state.hp > 0 && state.hp < state.maxHp * 0.5 && state.sinceDamage > 10) {
+          const beforeHp = Math.ceil(state.hp);
+          state.hp = Math.min(state.maxHp * 0.5, state.hp + regenDt * (state.wanted >= 1 ? 1.2 : 2.5));
+          if (Math.ceil(state.hp) !== beforeHp) updateHUD();
+        }
+        // Manual-marker ground route: flowing chevrons + arrival check
+        if (state.navMarker) {
+          navChevronOffset += dt * 7;
+          positionNavChevrons();
+          if (navBeacon) {
+            const pulse = 1 + Math.sin(now / 280) * 0.12;
+            navBeacon.children[1].scale.set(pulse, pulse, 1);
+          }
+          if (Math.hypot(state.playerPos.x - state.navMarker.x, state.playerPos.z - state.navMarker.z) < 4) {
+            clearNavMarker(true);
+          }
+        }
         gpsTimer -= dt;
         if (gpsTimer <= 0) {
           gpsTimer = 0.35;
           refreshGPSNavigation();
+          if (state.navMarker) refreshNavRoute();
           if (!state.storyDone) {
             const m = STORY_MISSIONS[state.missionIdx];
             if (m.type !== 'kills') {
@@ -4416,13 +4662,13 @@ M9Rtq4f/p/KpgHXfDlms8kc21KP2YwhQQWFlKJ++qsLZVn42p53pyoRdZPld+1MwgVT2dgFenElexQc8
             // Police shoot at player (lower sensitivity & fair cadence)
             n.shootCooldown -= dt;
             if (n.shootCooldown <= 0 && distToPlayer < 26) {
-              n.shootCooldown = Math.max(1.2, 2.3 - state.wanted * 0.2);
+              n.shootCooldown = Math.max(1.9, 3.4 - state.wanted * 0.18);
               AudioSys.playShot(0);
               const start = n.mesh.position.clone().add(new THREE.Vector3(0, 1.4, 0));
               const end = state.playerPos.clone().add(new THREE.Vector3((Math.random()-0.5)*2.0, 1.1, (Math.random()-0.5)*2.0));
               spawnTracer(start, end);
-              if (Math.random() < 0.24) {
-                takeDamage(state.inCar ? 4 : 8, '你在與警方的交火中倒下了');
+              if (Math.random() < 0.14) {
+                takeDamage(state.inCar ? 2 : 4, '你在與警方的交火中倒下了');
               }
             }
           }
@@ -4500,7 +4746,7 @@ M9Rtq4f/p/KpgHXfDlms8kc21KP2YwhQQWFlKJ++qsLZVn42p53pyoRdZPld+1MwgVT2dgFenElexQc8
         state.wantedTimer -= dt;
         if (state.wantedTimer <= 0) {
           state.wanted = Math.max(0, state.wanted - 1);
-          state.wantedTimer = 14;
+          state.wantedTimer = 8;
           if (state.wanted === 0) showToast('已擺脫警方追捕');
           updateHUD();
         }
@@ -4568,6 +4814,13 @@ M9Rtq4f/p/KpgHXfDlms8kc21KP2YwhQQWFlKJ++qsLZVn42p53pyoRdZPld+1MwgVT2dgFenElexQc8
         const rp = i * BLOCK_SIZE;
         ctx.beginPath(); ctx.moveTo((-170 - px) * scale, (rp - pz) * scale); ctx.lineTo((170 - px) * scale, (rp - pz) * scale); ctx.stroke();
         ctx.beginPath(); ctx.moveTo((rp - px) * scale, (-170 - pz) * scale); ctx.lineTo((rp - px) * scale, (170 - pz) * scale); ctx.stroke();
+      }
+      if (navRoute.length > 1) {
+        ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 3.5; ctx.beginPath();
+        navRoute.forEach((pt, idx) => {
+          const rx = (pt.x - px) * scale, rz = (pt.z - pz) * scale;
+          if (idx === 0) ctx.moveTo(rx, rz); else ctx.lineTo(rx, rz);
+        }); ctx.stroke();
       }
       if (gpsRoute.length > 1) {
         ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3; ctx.beginPath();
@@ -4736,6 +4989,11 @@ M9Rtq4f/p/KpgHXfDlms8kc21KP2YwhQQWFlKJ++qsLZVn42p53pyoRdZPld+1MwgVT2dgFenElexQc8
       // Park paths
       ctx.strokeStyle = 'rgba(238,230,205,0.75)'; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.moveTo(X(10), Z(27)); ctx.lineTo(X(44), Z(27)); ctx.moveTo(X(27), Z(10)); ctx.lineTo(X(27), Z(44)); ctx.stroke();
+      if (navRoute.length > 1) {
+        ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 4.5; ctx.beginPath();
+        navRoute.forEach((pt, idx) => idx === 0 ? ctx.moveTo(X(pt.x), Z(pt.z)) : ctx.lineTo(X(pt.x), Z(pt.z)));
+        ctx.stroke();
+      }
       if (gpsRoute.length > 1) {
         ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4; ctx.beginPath();
         gpsRoute.forEach((pt, idx) => idx === 0 ? ctx.moveTo(X(pt.x), Z(pt.z)) : ctx.lineTo(X(pt.x), Z(pt.z)));
@@ -4988,13 +5246,15 @@ M9Rtq4f/p/KpgHXfDlms8kc21KP2YwhQQWFlKJ++qsLZVn42p53pyoRdZPld+1MwgVT2dgFenElexQc8
       document.getElementById('btn-use-medkit').addEventListener('click', useMedkit);
 
       document.getElementById('btn-buy-medkit').addEventListener('click', () => {
-        if (state.cash < 200) { showToast('現金不足 $200！'); return; }
-        state.cash -= 200;
+        if (state.cash < 80) { showToast('現金不足 $80！'); return; }
+        state.cash -= 80;
         state.medkits++;
         AudioSys.playPickup();
         updateHUD();
         showToast(`購買成功！現有急救包 ${state.medkits} 個`);
       });
+      document.getElementById('btn-buy-meal').addEventListener('click', () => buyFood(30, 40, '🍜 吃完茶餐廳套餐'));
+      document.getElementById('btn-buy-soda').addEventListener('click', () => buyFood(10, 15, '🥤 喝完汽水'));
       document.getElementById('btn-buy-grenade').addEventListener('click', () => {
         if (state.cash < 350) { showToast('現金不足 $350！'); return; }
         state.cash -= 350;
@@ -5021,10 +5281,11 @@ M9Rtq4f/p/KpgHXfDlms8kc21KP2YwhQQWFlKJ++qsLZVn42p53pyoRdZPld+1MwgVT2dgFenElexQc8
           x: Math.max(-146, Math.min(146, (cx - 320) / scale)),
           z: Math.max(-146, Math.min(146, (cy - 320) / scale))
         };
+        refreshNavRoute();
         drawFullMap();
-        showToast('已設定導航標記');
+        showToast('已設定導航標記，跟着地面紫色路線走');
       });
-      document.getElementById('btn-clear-marker').addEventListener('click', () => { state.navMarker = null; drawFullMap(); });
+      document.getElementById('btn-clear-marker').addEventListener('click', () => { clearNavMarker(false); drawFullMap(); });
       document.getElementById('btn-pause-shop').addEventListener('click', () => { togglePauseMenu(false); toggleShop(true); });
       document.getElementById('btn-pause-mute').addEventListener('click', () => document.getElementById('btn-mute').click());
       document.getElementById('btn-pause-cam').addEventListener('click', () => document.getElementById('btn-cam').click());
