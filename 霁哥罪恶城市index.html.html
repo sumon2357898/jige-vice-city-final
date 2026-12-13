@@ -1933,7 +1933,7 @@
       if (!playerWeapons.length) return;
       const showIdx = (weaponAnim.switchT < 0.5 && weaponAnim.switchFrom !== null) ? weaponAnim.switchFrom : state.currentWep;
       playerWeapons.forEach((w, i) => {
-        w.group.visible = i === showIdx && (i !== 3 || (state.grenades > 0 && weaponAnim.grenadeHideT <= 0));
+        w.group.visible = !state.inCar && i === showIdx && (i !== 3 || (state.grenades > 0 && weaponAnim.grenadeHideT <= 0));
       });
     }
     function buildHumanoid(shirtColor, pantsColor, hasGun, isPlayer = false, isPolice = false) {
@@ -2196,103 +2196,480 @@
     }
 
     // =========================================================
-    // 7. VEHICLES (CARS + TRAFFIC + POLICE)
+    // 7. VEHICLES (SPORTS / SUV / SEDAN / TAXI / POLICE / MOTORCYCLE / BICYCLE)
     // =========================================================
-    function createCarMesh(color, isPolice, isTaxi) {
-      const group = new THREE.Group();
-      const bodyMat = new THREE.MeshStandardMaterial({ color, metalness: 0.4, roughness: 0.35 });
-      const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.15 });
-      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 });
-
-      const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.75, 4.4), bodyMat);
-      chassis.position.y = 0.62;
-      chassis.castShadow = true;
-      chassis.receiveShadow = true;
-      group.add(chassis);
-
-      const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.65, 2.2), isPolice ? new THREE.MeshStandardMaterial({ color: 0xffffff }) : bodyMat);
-      cabin.position.set(0, 1.3, -0.15);
-      cabin.castShadow = true;
-      group.add(cabin);
-
-      const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.5, 2.26), glassMat);
-      windshield.position.set(0, 1.3, -0.15);
-      group.add(windshield);
-
-      // Wheels
-      const wheels = [];
-      const wheelPos = [[-1.05, 0.36, 1.35], [1.05, 0.36, 1.35], [-1.05, 0.36, -1.35], [1.05, 0.36, -1.35]];
-      wheelPos.forEach(([wx, wy, wz]) => {
-        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.28, 12), wheelMat);
-        w.rotation.z = Math.PI / 2;
-        w.position.set(wx, wy, wz);
-        w.castShadow = true;
-        group.add(w);
-        wheels.push(w);
+    const VEH_GEO = {}, VEH_MAT = {}, VEH_TEX = {};
+    function vehGeo(key, make) { if (!VEH_GEO[key]) VEH_GEO[key] = make(); return VEH_GEO[key]; }
+    function vehMat(key, make) { if (!VEH_MAT[key]) VEH_MAT[key] = make(); return VEH_MAT[key]; }
+    function paintMat(color) {
+      return vehMat('paint' + color, () => new THREE.MeshStandardMaterial({
+        color: new THREE.Color(color).convertSRGBToLinear(),
+        metalness: 0.55, roughness: 0.32, envMapIntensity: 0.9
+      }));
+    }
+    function vehMats() {
+      return {
+        glass: vehMat('vGlass', () => new THREE.MeshStandardMaterial({ color: 0x101c26, metalness: 0.9, roughness: 0.12 })),
+        black: vehMat('vBlack', () => new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.72 })),
+        trim: vehMat('vTrim', () => new THREE.MeshStandardMaterial({ color: 0x23272e, metalness: 0.35, roughness: 0.5 })),
+        chrome: vehMat('vChrome', () => new THREE.MeshStandardMaterial({ color: 0xc9d2da, metalness: 0.95, roughness: 0.22 })),
+        steel: vehMat('vSteel', () => new THREE.MeshStandardMaterial({ color: 0x6b727c, metalness: 0.85, roughness: 0.38 })),
+        darkMetal: vehMat('vDarkMetal', () => new THREE.MeshStandardMaterial({ color: 0x2b2f36, metalness: 0.7, roughness: 0.42 })),
+        tire: vehMat('vTire', () => new THREE.MeshStandardMaterial({ color: 0x101114, roughness: 0.94 })),
+        headlamp: vehMat('vHead', () => new THREE.MeshStandardMaterial({ color: 0xfff3cf, emissive: 0xffedb8, emissiveIntensity: 0.85, roughness: 0.25 })),
+        taillight: vehMat('vTail', () => new THREE.MeshStandardMaterial({ color: 0x7a0f14, emissive: 0xd61f26, emissiveIntensity: 0.75, roughness: 0.3 })),
+        amber: vehMat('vAmber', () => new THREE.MeshStandardMaterial({ color: 0xb45f06, emissive: 0xf59e0b, emissiveIntensity: 0.55, roughness: 0.35 })),
+        seat: vehMat('vSeat', () => new THREE.MeshStandardMaterial({ color: 0x1d1a17, roughness: 0.82 })),
+        white: vehMat('vWhite', () => new THREE.MeshStandardMaterial({ color: 0xf2f4f6, metalness: 0.35, roughness: 0.38 }))
+      };
+    }
+    function vAdd(parent, geo, mat, x, y, z, rx, ry, rz, shadow) {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x || 0, y || 0, z || 0);
+      if (rx) m.rotation.x = rx;
+      if (ry) m.rotation.y = ry;
+      if (rz) m.rotation.z = rz;
+      if (shadow) { m.castShadow = true; m.receiveShadow = true; }
+      parent.add(m);
+      return m;
+    }
+    function vBox(parent, w, h, d, mat, x, y, z, rx, ry, rz, shadow) {
+      const key = 'b' + [w, h, d].map(v => v.toFixed(3)).join('_');
+      return vAdd(parent, vehGeo(key, () => new THREE.BoxGeometry(w, h, d)), mat, x, y, z, rx, ry, rz, shadow);
+    }
+    function vCyl(parent, r1, r2, h, mat, x, y, z, rx, ry, rz, seg) {
+      const key = 'c' + [r1, r2, h, seg || 14].map(v => (+v).toFixed(3)).join('_');
+      return vAdd(parent, vehGeo(key, () => new THREE.CylinderGeometry(r1, r2, h, seg || 14)), mat, x, y, z, rx, ry, rz, false);
+    }
+    // Tube between two points (frame / fork / exhaust / rails)
+    function vTube(parent, ax, ay, az, bx, by, bz, r, mat) {
+      const a = new THREE.Vector3(ax, ay, az), b = new THREE.Vector3(bx, by, bz);
+      const len = a.distanceTo(b);
+      const key = 't' + r.toFixed(3) + '_' + len.toFixed(3);
+      const m = new THREE.Mesh(vehGeo(key, () => new THREE.CylinderGeometry(r, r, len, 10)), mat);
+      m.position.copy(a).add(b).multiplyScalar(0.5);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+      parent.add(m);
+      return m;
+    }
+    // Extruded side profile: points are [zAlongCar, yHeight], extruded across width (x)
+    function profileGeo(key, pts, width) {
+      return vehGeo(key, () => {
+        const shape = new THREE.Shape();
+        shape.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) shape.lineTo(pts[i][0], pts[i][1]);
+        shape.closePath();
+        const geo = new THREE.ExtrudeGeometry(shape, {
+          depth: width, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.035, bevelSegments: 2, steps: 1
+        });
+        geo.rotateY(Math.PI / 2); // shape x -> -z ... flip below via scale on mesh if needed
+        geo.translate(-width / 2, 0, 0);
+        return geo;
       });
+    }
+    // NOTE: profile points use +z = car front. After rotateY(PI/2), shape +x maps to -z,
+    // so callers pass points with z negated through prof() helper.
+    function prof(pts) { return pts.map(p => [-p[0], p[1]]); }
 
-      // Headlights
-      const hlMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
-      [-0.7, 0.7].forEach(x => {
-        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.18, 0.1), hlMat);
-        hl.position.set(x, 0.65, 2.21);
-        group.add(hl);
-      });
-
-      // Taillights
-      const tlMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-      [-0.7, 0.7].forEach(x => {
-        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.18, 0.1), tlMat);
-        tl.position.set(x, 0.65, -2.21);
-        group.add(tl);
-      });
-
-      let sirenMeshes = null;
-      if (isPolice) {
-        const rLight = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.25), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-        rLight.position.set(-0.35, 1.72, -0.15);
-        const bLight = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.25), new THREE.MeshBasicMaterial({ color: 0x3b82f6 }));
-        bLight.position.set(0.35, 1.72, -0.15);
-        group.add(rLight, bLight);
-        sirenMeshes = { rLight, bLight };
-      } else if (isTaxi) {
-        const sign = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.2, 0.3), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
-        sign.position.set(0, 1.72, -0.15);
-        group.add(sign);
+    function makePlateTexture(text, bg, fg) {
+      const key = 'plate' + text + bg;
+      if (VEH_TEX[key]) return VEH_TEX[key];
+      const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+      const x = c.getContext('2d');
+      x.fillStyle = bg; x.fillRect(0, 0, 256, 64);
+      x.strokeStyle = fg; x.lineWidth = 5; x.strokeRect(4, 4, 248, 56);
+      x.fillStyle = fg; x.font = 'bold 38px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText(text, 128, 34);
+      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+      VEH_TEX[key] = tex; return tex;
+    }
+    function makeDoorTexture(kind) {
+      if (VEH_TEX[kind]) return VEH_TEX[kind];
+      const c = document.createElement('canvas'); c.width = 256; c.height = 160;
+      const x = c.getContext('2d');
+      if (kind === 'policeDoor') {
+        x.fillStyle = '#f2f4f6'; x.fillRect(0, 0, 256, 160);
+        x.fillStyle = '#1d4ed8'; x.fillRect(0, 58, 256, 34);
+        x.fillStyle = '#ffffff'; x.font = 'bold 30px Arial'; x.textAlign = 'center';
+        x.fillText('POLICE', 128, 84);
+        x.fillStyle = '#16233f'; x.font = 'bold 34px "PingFang SC","Microsoft YaHei",sans-serif';
+        x.fillText('油麻地警署', 128, 36);
+        x.fillStyle = '#b91c1c'; x.font = 'bold 26px Arial'; x.fillText('999', 128, 128);
+      } else { // taxi checker band
+        x.fillStyle = '#f7c948'; x.fillRect(0, 0, 256, 160);
+        for (let r = 0; r < 2; r++) for (let i = 0; i < 16; i++) {
+          x.fillStyle = (i + r) % 2 ? '#14171c' : '#ffffff';
+          x.fillRect(i * 16, 96 + r * 16, 16, 16);
+        }
+        x.fillStyle = '#14171c'; x.font = 'bold 44px "PingFang SC","Microsoft YaHei",sans-serif'; x.textAlign = 'center';
+        x.fillText('的士 TAXI', 128, 58);
       }
-
-      return { group, wheels, sirenMeshes };
+      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+      VEH_TEX[kind] = tex; return tex;
+    }
+    function wheelFaceTexture() {
+      if (VEH_TEX.wheelFace) return VEH_TEX.wheelFace;
+      const c = document.createElement('canvas'); c.width = c.height = 128;
+      const x = c.getContext('2d');
+      x.fillStyle = '#101114'; x.fillRect(0, 0, 128, 128);
+      x.strokeStyle = '#26282e'; x.lineWidth = 10;
+      x.beginPath(); x.arc(64, 64, 56, 0, 7); x.stroke();
+      x.fillStyle = '#3a3f47'; x.beginPath(); x.arc(64, 64, 40, 0, 7); x.fill();
+      x.strokeStyle = '#c9d2da'; x.lineWidth = 11; x.lineCap = 'round';
+      for (let i = 0; i < 5; i++) {
+        const a = i / 5 * Math.PI * 2;
+        x.beginPath(); x.moveTo(64, 64);
+        x.lineTo(64 + Math.cos(a) * 36, 64 + Math.sin(a) * 36); x.stroke();
+      }
+      x.fillStyle = '#e5ebf0'; x.beginPath(); x.arc(64, 64, 11, 0, 7); x.fill();
+      x.fillStyle = '#59616c'; x.beginPath(); x.arc(64, 64, 5, 0, 7); x.fill();
+      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+      VEH_TEX.wheelFace = tex; return tex;
+    }
+    function spokeTexture() {
+      if (VEH_TEX.spokes) return VEH_TEX.spokes;
+      const c = document.createElement('canvas'); c.width = c.height = 128;
+      const x = c.getContext('2d');
+      x.clearRect(0, 0, 128, 128);
+      x.strokeStyle = 'rgba(210,218,226,0.95)'; x.lineWidth = 3;
+      x.beginPath(); x.arc(64, 64, 58, 0, 7); x.stroke();
+      x.lineWidth = 2;
+      for (let i = 0; i < 16; i++) {
+        const a = i / 16 * Math.PI * 2;
+        x.beginPath(); x.moveTo(64, 64);
+        x.lineTo(64 + Math.cos(a) * 58, 64 + Math.sin(a) * 58); x.stroke();
+      }
+      x.fillStyle = '#39404a'; x.beginPath(); x.arc(64, 64, 10, 0, 7); x.fill();
+      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+      VEH_TEX.spokes = tex; return tex;
     }
 
-    function addCar(x, z, yaw, name, color, maxSpeed, isPolice = false, isTaxi = false, aiDrive = false) {
-      const { group, wheels, sirenMeshes } = createCarMesh(color, isPolice, isTaxi);
-      group.position.set(x, 0, z);
-      group.rotation.y = yaw;
-      scene.add(group);
+    // Car wheel: steer pivot -> spin group -> tire+rim (single textured mesh)
+    function makeCarWheel(radius, width) {
+      const M = vehMats();
+      const steer = new THREE.Group();
+      const spin = new THREE.Group();
+      steer.add(spin);
+      const faceMat = vehMat('wheelFaceMat', () => new THREE.MeshStandardMaterial({ map: wheelFaceTexture(), roughness: 0.55, metalness: 0.35 }));
+      const key = 'wheel' + radius.toFixed(2) + '_' + width.toFixed(2);
+      const tire = new THREE.Mesh(
+        vehGeo(key, () => new THREE.CylinderGeometry(radius, radius, width, 22)),
+        [M.tire, faceMat, faceMat]
+      );
+      tire.rotation.z = Math.PI / 2;
+      tire.castShadow = true;
+      spin.add(tire);
+      return { steer, spin };
+    }
+
+    const CAR_PROFILES = {
+      sports: {
+        width: 1.92, wheelR: 0.36, wheelW: 0.3, wheelBase: 2.75, track: 0.84,
+        lower: [[-2.2, 0.3], [-2.28, 0.62], [-2.1, 0.86], [-1.2, 0.92], [0.6, 0.9], [1.7, 0.76], [2.22, 0.56], [2.28, 0.34]],
+        cabinW: 1.5, cabin: [[-1.35, 0.86], [-0.95, 1.24], [-0.1, 1.3], [0.75, 0.9]],
+        roofY: 1.3
+      },
+      sedan: {
+        width: 1.86, wheelR: 0.35, wheelW: 0.24, wheelBase: 2.8, track: 0.82,
+        lower: [[-2.2, 0.32], [-2.26, 0.78], [-1.95, 0.96], [0.9, 0.94], [1.85, 0.84], [2.24, 0.62], [2.26, 0.34]],
+        cabinW: 1.62, cabin: [[-1.45, 0.9], [-1.05, 1.42], [0.25, 1.46], [1.05, 0.94]],
+        roofY: 1.46
+      },
+      suv: {
+        width: 1.96, wheelR: 0.43, wheelW: 0.32, wheelBase: 2.85, track: 0.86,
+        lower: [[-2.25, 0.42], [-2.3, 1.02], [-2.05, 1.14], [1.55, 1.12], [2.1, 0.98], [2.3, 0.68], [2.28, 0.42]],
+        cabinW: 1.78, cabin: [[-2.05, 1.08], [-1.95, 1.82], [0.75, 1.85], [1.45, 1.12]],
+        roofY: 1.85
+      }
+    };
+
+    function createCarMesh(type, color) {
+      const M = vehMats();
+      const spec = CAR_PROFILES[type === 'sports' ? 'sports' : type === 'suv' ? 'suv' : 'sedan'];
+      const group = new THREE.Group();
+      group.rotation.order = 'YXZ';
+      const paint = paintMat(color);
+      const W = spec.width;
+
+      // Lower body + glass cabin + roof panel (extruded side profiles)
+      const lower = vAdd(group, profileGeo('lower' + type, prof(spec.lower), W - 0.07), paint, 0, 0, 0, 0, 0, 0, true);
+      const cabin = vAdd(group, profileGeo('cabin' + type, prof(spec.cabin), spec.cabinW - 0.07), M.glass, 0, 0, 0, 0, 0, 0, true);
+      // Roof skin following cabin top
+      const roofLen = type === 'suv' ? 2.6 : type === 'sports' ? 0.95 : 1.35;
+      const roofZ = type === 'suv' ? -0.55 : type === 'sports' ? -0.5 : -0.38;
+      vBox(group, spec.cabinW - 0.12, 0.055, roofLen, type === 'police' ? M.white : paint, 0, spec.roofY + 0.01, roofZ, 0, 0, 0, true);
+      // B-pillars
+      [-1, 1].forEach(s => vBox(group, 0.035, spec.roofY - 0.92, 0.09, M.black, s * (spec.cabinW / 2 - 0.01), (spec.roofY + 0.94) / 2, -0.25));
+
+      // Wheel-arch darkness + wheels
+      const wheels = [], frontSteer = [];
+      const wz = spec.wheelBase / 2;
+      [[-spec.track, wz, true], [spec.track, wz, true], [-spec.track, -wz, false], [spec.track, -wz, false]].forEach(([wx, z, front]) => {
+        const arch = vAdd(group, vehGeo('arch' + spec.wheelR, () => new THREE.CircleGeometry(spec.wheelR + 0.09, 20)),
+          vehMat('archMat', () => new THREE.MeshBasicMaterial({ color: 0x0a0b0d })), wx > 0 ? W / 2 - 0.02 : -W / 2 + 0.02, spec.wheelR + 0.04, z);
+        arch.rotation.y = wx > 0 ? Math.PI / 2 : -Math.PI / 2;
+        const w = makeCarWheel(spec.wheelR, spec.wheelW + (type === 'sports' && !front ? 0.08 : 0));
+        w.steer.position.set(wx, spec.wheelR, z);
+        group.add(w.steer);
+        wheels.push(w.spin);
+        if (front) frontSteer.push(w.steer);
+      });
+
+      // Bumpers, grille, lights, plates, exhaust
+      const noseY = type === 'suv' ? 0.72 : 0.52, tailY = type === 'suv' ? 0.78 : 0.62;
+      vBox(group, W - 0.14, 0.24, 0.16, M.trim, 0, 0.34, 2.24);
+      vBox(group, W - 0.14, 0.24, 0.16, M.trim, 0, 0.36, -2.24);
+      vBox(group, type === 'suv' ? 1.15 : 0.95, 0.2, 0.07, M.black, 0, noseY, 2.27);
+      [-1, 1].forEach(s => {
+        const hl = vBox(group, type === 'sports' ? 0.52 : 0.44, 0.13, 0.08, M.headlamp, s * (W / 2 - 0.36), noseY + 0.1, 2.25, 0, s * -0.1);
+        vBox(group, 0.4, 0.11, 0.07, M.taillight, s * (W / 2 - 0.34), tailY + 0.12, -2.26);
+        // mirrors on stalks
+        vBox(group, 0.16, 0.035, 0.035, M.black, s * (W / 2 + 0.05), 1.02, 0.82);
+        vBox(group, 0.07, 0.15, 0.24, paint, s * (W / 2 + 0.13), 1.04, 0.82);
+        // door handles + side skirt
+        vBox(group, 0.03, 0.035, 0.2, M.chrome, s * (W / 2 + 0.005), 0.86, 0.28);
+        vBox(group, 0.03, 0.035, 0.2, M.chrome, s * (W / 2 + 0.005), 0.86, -0.72);
+      });
+      vBox(group, W - 0.2, 0.13, 3.4, M.black, 0, 0.2, 0); // side skirts / underbody shadow
+      const plateMat = vehMat('plateMat', () => new THREE.MeshStandardMaterial({ map: makePlateTexture('JG-8888', '#f4f6f8', '#16233f'), roughness: 0.5 }));
+      const plateF = vAdd(group, vehGeo('plate', () => new THREE.PlaneGeometry(0.52, 0.13)), plateMat, 0, 0.4, 2.33);
+      const plateR = vAdd(group, vehGeo('plate', () => new THREE.PlaneGeometry(0.52, 0.13)), plateMat, 0, 0.48, -2.33);
+      plateR.rotation.y = Math.PI;
+      const exhaustXs = type === 'sports' ? [-0.62, -0.42, 0.42, 0.62] : type === 'suv' ? [-0.6, 0.6] : [0.58];
+      exhaustXs.forEach(x => vCyl(group, 0.045, 0.05, 0.22, M.chrome, x, 0.3, -2.3, Math.PI / 2));
+
+      let sirenMeshes = null;
+      if (type === 'sports') {
+        // Rear wing + diffuser + hood vents + racing stripe
+        [-0.62, 0.62].forEach(x => vBox(group, 0.07, 0.3, 0.16, M.black, x, 1.02, -2.02, -0.25));
+        vBox(group, 1.72, 0.055, 0.42, M.black, 0, 1.2, -2.12, -0.16, 0, 0, true);
+        vBox(group, 1.5, 0.16, 0.1, M.black, 0, 0.26, -2.28);
+        [-0.34, 0.34].forEach(x => vBox(group, 0.3, 0.03, 0.55, M.black, x, 0.86, 1.35, 0.1));
+        vBox(group, 0.34, 0.02, 3.1, M.white, 0, 0.94, 0.55, 0.015);
+      } else if (type === 'suv') {
+        // Roof rails + roof box, bull bar, side steps, rear spare wheel, mud flaps
+        [-0.72, 0.72].forEach(x => vTube(group, x, 1.94, -1.75, x, 1.94, 0.55, 0.035, M.steel));
+        vBox(group, 1.05, 0.22, 1.7, M.trim, 0, 2.0, -0.75, 0, 0, 0, true);
+        vTube(group, -0.72, 0.42, 2.42, -0.72, 0.95, 2.42, 0.045, M.chrome);
+        vTube(group, 0.72, 0.42, 2.42, 0.72, 0.95, 2.42, 0.045, M.chrome);
+        vTube(group, -0.72, 0.92, 2.42, 0.72, 0.92, 2.42, 0.045, M.chrome);
+        [-1, 1].forEach(s => vBox(group, 0.22, 0.07, 2.2, M.steel, s * (W / 2 + 0.06), 0.34, -0.1));
+        const spare = vAdd(group, vehGeo('spare', () => new THREE.CylinderGeometry(0.42, 0.42, 0.24, 20)),
+          [M.tire, M.tire, vehMat('wheelFaceMat', () => new THREE.MeshStandardMaterial({ map: wheelFaceTexture(), roughness: 0.55 }))], 0, 1.05, -2.42);
+        spare.rotation.x = Math.PI / 2;
+        vBox(group, 0.9, 0.1, 0.06, M.amber, 0, 1.28, 2.3); // front light bar hint
+      } else if (type === 'taxi') {
+        const signMat = vehMat('taxiSign', () => new THREE.MeshStandardMaterial({ color: 0xfff7d6, emissive: 0xffe9a3, emissiveIntensity: 0.7, roughness: 0.4 }));
+        vBox(group, 0.72, 0.2, 0.3, signMat, 0, spec.roofY + 0.16, -0.35, 0, 0, 0, true);
+        const doorMat = vehMat('taxiDoor', () => new THREE.MeshStandardMaterial({ map: makeDoorTexture('taxiDoor'), roughness: 0.42, metalness: 0.3 }));
+        [-1, 1].forEach(s => {
+          const d = vAdd(group, vehGeo('doorPlane', () => new THREE.PlaneGeometry(1.9, 0.62)), doorMat, s * (W / 2 + 0.012), 0.62, -0.15);
+          d.rotation.y = s > 0 ? Math.PI / 2 : -Math.PI / 2;
+        });
+      } else if (type === 'police') {
+        // Black body already via color; white doors + roof, light bar with flashing lamps
+        const doorMat = vehMat('policeDoor', () => new THREE.MeshStandardMaterial({ map: makeDoorTexture('policeDoor'), roughness: 0.42, metalness: 0.3 }));
+        [-1, 1].forEach(s => {
+          const d = vAdd(group, vehGeo('doorPlane', () => new THREE.PlaneGeometry(1.9, 0.62)), doorMat, s * (W / 2 + 0.012), 0.62, -0.15);
+          d.rotation.y = s > 0 ? Math.PI / 2 : -Math.PI / 2;
+        });
+        vBox(group, 1.35, 0.09, 0.34, M.black, 0, spec.roofY + 0.1, -0.35);
+        const rLight = vBox(group, 0.58, 0.15, 0.3,
+          vehMat('sirenR', () => new THREE.MeshBasicMaterial({ color: 0xef4444 })), -0.34, spec.roofY + 0.2, -0.35);
+        const bLight = vBox(group, 0.58, 0.15, 0.3,
+          vehMat('sirenB', () => new THREE.MeshBasicMaterial({ color: 0x3b82f6 })), 0.34, spec.roofY + 0.2, -0.35);
+        sirenMeshes = { rLight, bLight };
+        vTube(group, -0.55, 0.4, 2.4, -0.55, 0.85, 2.4, 0.04, M.black);
+        vTube(group, 0.55, 0.4, 2.4, 0.55, 0.85, 2.4, 0.04, M.black);
+        vTube(group, -0.55, 0.82, 2.4, 0.55, 0.82, 2.4, 0.04, M.black);
+      }
+      return { group, wheels, frontSteer, sirenMeshes, fork: null, crank: null };
+    }
+
+    // Two-wheel wheel: torus tire + transparent spoke disc, spin group around x-axis
+    function makeBikeWheel(radius, tireTube, discR) {
+      const M = vehMats();
+      const spin = new THREE.Group();
+      const tire = vAdd(spin, vehGeo('btire' + radius + '_' + tireTube,
+        () => new THREE.TorusGeometry(radius - tireTube, tireTube, 12, 30)), M.tire, 0, 0, 0, 0, Math.PI / 2, 0, true);
+      const discMat = vehMat('spokeMat', () => new THREE.MeshBasicMaterial({
+        map: spokeTexture(), transparent: true, side: THREE.DoubleSide, alphaTest: 0.08
+      }));
+      const disc = vAdd(spin, vehGeo('bdisc' + discR, () => new THREE.CircleGeometry(discR, 24)), discMat, 0, 0, 0);
+      disc.rotation.y = Math.PI / 2;
+      vCyl(spin, 0.035, 0.035, 0.09, M.steel, 0, 0, 0, 0, 0, Math.PI / 2);
+      return spin;
+    }
+
+    function createMotorcycleMesh(color) {
+      const M = vehMats();
+      const paint = paintMat(color);
+      const group = new THREE.Group();
+      group.rotation.order = 'YXZ';
+      const wheelR = 0.34, frontZ = 0.78, rearZ = -0.72;
+      const wheels = [];
+      const rear = makeBikeWheel(wheelR, 0.085, 0.27);
+      rear.position.set(0, wheelR, rearZ);
+      group.add(rear); wheels.push(rear);
+      // Front fork assembly (steers): forks, wheel, fender, handlebar, headlight, mirrors
+      const fork = new THREE.Group();
+      fork.position.set(0, 1.02, 0.42);
+      fork.rotation.x = 0.42; // rake
+      group.add(fork);
+      const front = makeBikeWheel(wheelR, 0.07, 0.27);
+      front.position.set(0, -0.47, 0.61);
+      fork.add(front); wheels.unshift(front);
+      [-0.075, 0.075].forEach(x => {
+        vTube(fork, x, 0.08, 0, x, -0.47, 0.61, 0.026, M.chrome);
+        vTube(fork, x, -0.2, 0.3, x, -0.47, 0.61, 0.04, paint);
+      });
+      const fender = vAdd(fork, vehGeo('mFender', () => new THREE.TorusGeometry(0.4, 0.045, 8, 18, 1.5)), paint, 0, -0.47, 0.61, 0, Math.PI / 2, 0);
+      fender.scale.set(1.6, 1, 1); fender.rotation.z = 0.5;
+      vTube(fork, -0.34, 0.16, -0.04, 0.34, 0.16, -0.04, 0.024, M.chrome); // handlebar
+      [-1, 1].forEach(s => {
+                vTube(fork, s * 0.24, 0.17, -0.04, s * 0.34, 0.38, -0.1, 0.012, M.black);
+        vBox(fork, 0.05, 0.11, 0.16, M.black, s * 0.36, 0.42, -0.12, 0, s * 0.2); // mirrors
+      });
+      const lamp = vAdd(fork, vehGeo('mLamp', () => new THREE.CylinderGeometry(0.105, 0.12, 0.13, 18)), M.headlamp, 0, 0.02, 0.14, Math.PI / 2 - 0.42);
+      // Fuel tank (teardrop), seat, tail
+      const tank = vAdd(group, vehGeo('mTank', () => new THREE.SphereGeometry(0.24, 20, 14)), paint, 0, 0.86, 0.12, 0.12, 0, 0, true);
+      tank.scale.set(0.82, 0.72, 1.75);
+            const seat = vBox(group, 0.3, 0.11, 0.78, M.seat, 0, 0.84, -0.42, -0.06, 0, 0, true);
+      vBox(group, 0.24, 0.09, 0.3, paint, 0, 0.88, -0.82, -0.22);
+      vBox(group, 0.2, 0.07, 0.05, M.taillight, 0, 0.82, -0.98, -0.2);
+      // Frame + engine + exhaust
+      vTube(group, 0, 0.95, 0.38, 0, 0.55, 0.05, 0.04, M.darkMetal);
+      vTube(group, 0, 0.55, 0.05, 0, 0.42, -0.45, 0.04, M.darkMetal);
+      [-0.09, 0.09].forEach(x => {
+        vTube(group, x, 0.42, -0.1, x, wheelR, rearZ, 0.032, M.darkMetal); // swingarm
+      });
+      vTube(group, 0, 0.8, -0.52, 0, wheelR + 0.06, rearZ + 0.1, 0.03, M.chrome); // rear shock
+      vBox(group, 0.36, 0.34, 0.52, M.darkMetal, 0, 0.44, -0.02, 0, 0, 0, true); // engine block
+      vBox(group, 0.42, 0.16, 0.4, M.steel, 0, 0.45, 0.08); // cooling fins
+      vTube(group, 0.14, 0.42, 0.24, 0.2, 0.34, -0.35, 0.04, M.chrome);
+      const muffler = vCyl(group, 0.065, 0.075, 0.55, M.chrome, 0.22, 0.4, -0.62, Math.PI / 2 - 0.12);
+            // Side covers, chain guard, plate, kickstand
+      vBox(group, 0.38, 0.2, 0.42, paint, 0, 0.66, -0.38); // side covers
+            const plate = vAdd(group, vehGeo('plate', () => new THREE.PlaneGeometry(0.52, 0.13)),
+        vehMat('plateMat', () => new THREE.MeshStandardMaterial({ map: makePlateTexture('JG-8888', '#f4f6f8', '#16233f'), roughness: 0.5 })), 0, 0.62, -1.02);
+      plate.rotation.y = Math.PI; plate.scale.setScalar(0.62);
+      vTube(group, -0.12, 0.34, -0.15, -0.34, 0.02, -0.3, 0.02, M.steel);
+      return { group, wheels, frontSteer: [fork], sirenMeshes: null, fork, crank: null };
+    }
+
+    function createBicycleMesh(color) {
+      const M = vehMats();
+      const paint = paintMat(color);
+      const group = new THREE.Group();
+      group.rotation.order = 'YXZ';
+      const wheelR = 0.35, frontZ = 0.62, rearZ = -0.58;
+      const wheels = [];
+      const rear = makeBikeWheel(wheelR, 0.032, 0.31);
+      rear.position.set(0, wheelR, rearZ);
+      group.add(rear); wheels.push(rear);
+      // Frame diamond: head tube (0.92,0.4) seat top (0.95,-0.3) bottom bracket (0.34,-0.08)
+      vTube(group, 0, 0.9, 0.38, 0, 0.36, -0.06, 0.026, paint);   // down tube
+      vTube(group, 0, 0.94, 0.36, 0, 0.93, -0.3, 0.026, paint);   // top tube
+      vTube(group, 0, 0.93, -0.3, 0, 0.36, -0.06, 0.026, paint);  // seat tube
+      [-0.045, 0.045].forEach(x => {
+        vTube(group, x, 0.9, -0.3, x, wheelR, rearZ, 0.016, paint); // seat stays
+        vTube(group, x, 0.36, -0.06, x, wheelR, rearZ, 0.016, paint); // chain stays
+      });
+      // Front fork assembly (steers)
+      const fork = new THREE.Group();
+      fork.position.set(0, 0.96, 0.38);
+      fork.rotation.x = 0.3;
+      group.add(fork);
+      const front = makeBikeWheel(wheelR, 0.032, 0.31);
+      front.position.set(0, -0.51, 0.41);
+      fork.add(front); wheels.unshift(front);
+      [-0.045, 0.045].forEach(x => vTube(fork, x, 0.02, 0, x, -0.51, 0.41, 0.018, paint));
+            vTube(fork, -0.3, 0.16, -0.05, 0.3, 0.16, -0.05, 0.018, M.chrome); // handlebar
+      [-1, 1].forEach(s => vCyl(fork, 0.026, 0.026, 0.13, M.black, s * 0.32, 0.16, -0.05, 0, 0, Math.PI / 2));
+            // Front basket
+      const basketMat = vehMat('basket', () => new THREE.MeshStandardMaterial({ color: 0x8a6b42, roughness: 0.85 }));
+      vBox(fork, 0.42, 0.26, 0.3, basketMat, 0, -0.08, 0.24, 0.1, 0, 0, true);
+            // Saddle + seat post + rear rack + fenders
+      vTube(group, 0, 0.9, -0.3, 0, 1.0, -0.33, 0.02, M.steel);
+      const saddle = vAdd(group, vehGeo('saddle', () => new THREE.SphereGeometry(0.11, 14, 10)), M.seat, 0, 1.03, -0.34, 0, 0, 0, true);
+      saddle.scale.set(1.15, 0.42, 1.9);
+      vBox(group, 0.3, 0.025, 0.42, M.steel, 0, 0.78, -0.62);
+      const rearFender = vAdd(group, vehGeo('bFender', () => new THREE.TorusGeometry(0.39, 0.028, 8, 18, 1.7)), paint, 0, wheelR, rearZ, 0, Math.PI / 2, 0);
+      rearFender.scale.set(1.5, 1, 1); rearFender.rotation.z = 0.65;
+      // Crankset with pedals (rotates while riding) + chain
+      const crank = new THREE.Group();
+      crank.position.set(0, 0.36, -0.06);
+      group.add(crank);
+      const ring = vAdd(crank, vehGeo('chainring', () => new THREE.TorusGeometry(0.105, 0.016, 8, 22)), M.steel, 0.055, 0, 0, 0, Math.PI / 2, 0);
+      vTube(crank, 0.09, 0, 0, 0.09, 0.17, 0, 0.018, M.darkMetal);
+      vTube(crank, -0.09, 0, 0, -0.09, -0.17, 0, 0.018, M.darkMetal);
+      vBox(crank, 0.16, 0.03, 0.11, M.black, 0.13, 0.19, 0);
+      vBox(crank, 0.16, 0.03, 0.11, M.black, -0.13, -0.19, 0);
+      vTube(group, 0.055, 0.46, -0.08, 0.055, 0.4, rearZ + 0.03, 0.011, M.darkMetal);
+                  return { group, wheels, frontSteer: [fork], sirenMeshes: null, fork, crank };
+    }
+
+    const VEHICLE_TYPES = {
+      sports:     { radius: 1.8,  npcDist: 2.2, accel: 11.5, turn: 1.35, reverse: 6, engine: true },
+      sedan:      { radius: 1.85, npcDist: 2.2, accel: 9.0,  turn: 1.25, reverse: 6, engine: true },
+      taxi:       { radius: 1.85, npcDist: 2.2, accel: 9.0,  turn: 1.25, reverse: 6, engine: true },
+      police:     { radius: 1.85, npcDist: 2.2, accel: 10.5, turn: 1.3,  reverse: 6, engine: true },
+      suv:        { radius: 1.95, npcDist: 2.35, accel: 7.5, turn: 1.0,  reverse: 5, engine: true },
+      motorcycle: { radius: 0.9,  npcDist: 1.25, accel: 13.5, turn: 1.9, reverse: 4, engine: true, twoWheel: true },
+      bicycle:    { radius: 0.7,  npcDist: 1.05, accel: 4.6,  turn: 1.65, reverse: 2, engine: false, twoWheel: true }
+    };
+
+    function addCar(x, z, yaw, name, color, maxSpeed, isPolice = false, isTaxi = false, aiDrive = false, type = null) {
+      if (!type) type = isPolice ? 'police' : isTaxi ? 'taxi' : 'sedan';
+      const built = type === 'motorcycle' ? createMotorcycleMesh(color)
+        : type === 'bicycle' ? createBicycleMesh(color)
+        : createCarMesh(type, color);
+      built.group.position.set(x, 0, z);
+      built.group.rotation.y = yaw;
+      scene.add(built.group);
+      const spec = VEHICLE_TYPES[type];
       const car = {
-        name, color, maxSpeed, isPolice, isTaxi,
-        mesh: group, wheels, sirenMeshes,
-        speed: 0, steerAngle: 0, hp: 140, dead: false,
+        name, color, maxSpeed, isPolice, isTaxi, type,
+        mesh: built.group, wheels: built.wheels, frontSteer: built.frontSteer,
+        fork: built.fork, crank: built.crank, sirenMeshes: built.sirenMeshes,
+        radius: spec.radius, npcDist: spec.npcDist, accel: spec.accel,
+        turnRate: spec.turn, reverse: spec.reverse, twoWheel: !!spec.twoWheel,
+        speed: 0, steerAngle: 0, lean: spec.twoWheel ? 0.09 : 0, pedalPhase: 0,
+        hp: type === 'bicycle' ? 45 : type === 'motorcycle' ? 80 : 140, dead: false,
         aiDrive, aiTimer: 0
       };
+      if (car.twoWheel) car.mesh.rotation.z = car.lean;
       cars.push(car);
       return car;
     }
 
     function spawnCars() {
-      // Parked cars near Central Park edge (tuned comfortable city speeds)
-      addCar(27, 3, Math.PI / 2, '紅色跑車', 0xe11d48, 19, false, false, false);
-      addCar(3, 27, 0, '計程車', 0xfacc15, 15, false, true, false);
-      addCar(27, 51, -Math.PI / 2, '藍色轎跑', 0x2563eb, 17, false, false, false);
-      addCar(54, 4, Math.PI, '綠色越野', 0x16a34a, 14, false, false, false);
+      // Parked showcase around Central Park: multi-color sports cars, SUV, taxi,
+      // motorcycles and bicycles where the player can find them right away
+      addCar(27, 3.2, Math.PI / 2, '紅色跑車', 0xd61f2c, 21, false, false, false, 'sports');
+      addCar(27, 50.8, -Math.PI / 2, '藍色跑車', 0x2563eb, 21, false, false, false, 'sports');
+      addCar(-3.2, 27, 0, '黃色跑車', 0xf5c518, 21, false, false, false, 'sports');
+      addCar(57.2, 27, Math.PI, '紫色跑車', 0x7c3aed, 21, false, false, false, 'sports');
+      addCar(3.2, 27, 0, '計程車', 0xf7c948, 15, false, true, false, 'taxi');
+      addCar(54, 4.2, Math.PI, '綠色越野車', 0x2e5e3a, 15, false, false, false, 'suv');
+      addCar(-27, 50.8, -Math.PI / 2, '沙色越野車', 0xb8a27a, 15, false, false, false, 'suv');
+      addCar(13.5, 4.6, Math.PI / 2, '紅色摩托車', 0xc22430, 24, false, false, false, 'motorcycle');
+      addCar(4.6, 19.5, 0, '黑色摩托車', 0x1c1e24, 24, false, false, false, 'motorcycle');
+      addCar(40.5, 4.6, Math.PI / 2, '藍色摩托車', 0x2456c8, 24, false, false, false, 'motorcycle');
+      addCar(20, 5.4, Math.PI / 2, '粉色自行車', 0xec6aa5, 7.5, false, false, false, 'bicycle');
+      addCar(4.9, 34.5, 0, '青色自行車', 0x14b8c4, 7.5, false, false, false, 'bicycle');
+      addCar(49.5, 34.5, Math.PI, '橙色自行車', 0xf07d1a, 7.5, false, false, false, 'bicycle');
 
-      // AI Traffic cars on roads
-      addCar(-54, 4, 0, '銀色轎車', 0xcbd5e1, 14, false, false, true);
-      addCar(4, 54, Math.PI / 2, '橙色跑車', 0xf97316, 17, false, false, true);
-      addCar(-4, -54, -Math.PI / 2, '計程車', 0xfacc15, 14, false, true, true);
-      addCar(54, -54, Math.PI, '黑色房車', 0x1e293b, 15, false, false, true);
-      addCar(-54, -54, 0, '白色跑車', 0xf8fafc, 17, false, false, true);
+      // AI traffic: mixed types and colors cruising the roads
+      addCar(-54, 4, 0, '銀色轎車', 0xc3ccd6, 14, false, false, true, 'sedan');
+      addCar(4, 54, Math.PI / 2, '橙色跑車', 0xf06414, 17, false, false, true, 'sports');
+      addCar(-4, -54, -Math.PI / 2, '計程車', 0xf7c948, 14, false, true, true, 'taxi');
+      addCar(54, -54, Math.PI, '黑色轎車', 0x22262e, 15, false, false, true, 'sedan');
+      addCar(-54, -54, 0, '白色跑車', 0xf2f4f6, 17, false, false, true, 'sports');
+      addCar(-54, 50, Math.PI, '灰色越野車', 0x6e7681, 13, false, false, true, 'suv');
+      addCar(50, -4, -Math.PI / 2, '藍色轎車', 0x2c4a7c, 14, false, false, true, 'sedan');
     }
+
 
     // =========================================================
     // 8. NPCS & POLICE
@@ -2884,6 +3261,50 @@
     // =========================================================
     // 11. CAR ENTER / EXIT
     // =========================================================
+
+    // Rider pose for motorcycle / bicycle: seated, hands on bars, feet on pegs/pedals
+    function poseRider(c, dt) {
+      const moto = c.type === 'motorcycle';
+      const yaw = c.mesh.rotation.y;
+      const offZ = moto ? -0.02 : -0.2;
+      playerMesh.visible = true;
+      playerMesh.rotation.order = 'YXZ';
+      playerMesh.position.set(
+        c.mesh.position.x + Math.sin(yaw) * offZ,
+        moto ? -0.05 : 0.08,
+        c.mesh.position.z + Math.cos(yaw) * offZ
+      );
+      playerMesh.rotation.y = yaw;
+      playerMesh.rotation.z = c.lean;
+      playerMesh.rotation.x = 0;
+      const L = playerLimbs;
+      L.body.rotation.y = 0;
+      L.body.rotation.x = moto ? 0.26 : 0.2;
+      L.body.position.y = moto ? 0 : Math.abs(Math.sin(c.pedalPhase)) * 0.02;
+      // Arms forward-down to the handlebar grips
+      L.armL.rotation.x = moto ? -0.78 : -0.86;
+      L.armR.rotation.x = moto ? -0.78 : -0.86;
+      L.armL.rotation.z = moto ? -0.3 : -0.24;
+      L.armR.rotation.z = moto ? 0.3 : 0.24;
+      L.elbowL.rotation.x = moto ? -0.48 : -0.34;
+      L.elbowR.rotation.x = moto ? -0.48 : -0.34;
+      if (moto) {
+        // Thighs clamp the tank, shins drop to the foot pegs
+        L.legL.rotation.x = -0.98; L.legR.rotation.x = -0.98;
+        L.legL.rotation.z = -0.17; L.legR.rotation.z = 0.17;
+        L.kneeL.rotation.x = 1.48; L.kneeR.rotation.x = 1.48;
+      } else {
+        // Pedalling: legs circle with the crank
+        const p = c.pedalPhase;
+        L.legL.rotation.x = -0.92 + Math.sin(p) * 0.4;
+        L.legR.rotation.x = -0.92 + Math.sin(p + Math.PI) * 0.4;
+        L.legL.rotation.z = -0.1; L.legR.rotation.z = 0.1;
+        L.kneeL.rotation.x = 1.02 + Math.max(0, -Math.cos(p)) * 0.55;
+        L.kneeR.rotation.x = 1.02 + Math.max(0, Math.cos(p)) * 0.55;
+        if (c.crank) c.crank.rotation.x = p;
+      }
+    }
+
     function toggleCar() {
       if (state.wasted) return;
       if (state.inCar) {
@@ -2899,7 +3320,9 @@
       if (best) {
         state.inCar = best;
         best.aiDrive = false; // hijack!
-        playerMesh.visible = false;
+        playerMesh.visible = best.twoWheel; // rider stays visible on two-wheelers
+        refreshHeldWeapon();
+        if (best.twoWheel) poseRider(best, 0);
         document.getElementById('vehicle-hud').style.display = 'block';
         document.getElementById('car-name-label').textContent = best.name;
         document.getElementById('crosshair').style.display = 'none';
@@ -2910,13 +3333,22 @@
     function exitCar() {
       if (!state.inCar) return;
       const car = state.inCar;
-      const side = new THREE.Vector3(-Math.cos(car.mesh.rotation.y) * 2.3, 0, Math.sin(car.mesh.rotation.y) * 2.3);
+      const sideDist = car.twoWheel ? 1.1 : 2.3;
+      const side = new THREE.Vector3(-Math.cos(car.mesh.rotation.y) * sideDist, 0, Math.sin(car.mesh.rotation.y) * sideDist);
       state.playerPos.copy(car.mesh.position).add(side);
       state.playerPos.y = 0;
       resolveCircleAABB(state.playerPos, 0.5);
+      if (car.twoWheel) { car.lean = 0.09; car.mesh.rotation.z = car.lean; }
       state.inCar = null;
       playerMesh.visible = true;
+      playerMesh.rotation.z = 0;
+      playerMesh.rotation.x = 0;
+      playerLimbs.body.rotation.x = 0;
+      playerLimbs.body.rotation.y = 0;
+      playerLimbs.legL.rotation.z = 0;
+      playerLimbs.legR.rotation.z = 0;
       playerMesh.position.copy(state.playerPos);
+      refreshHeldWeapon();
       AudioSys.updateEngine(false, 0);
       document.getElementById('vehicle-hud').style.display = 'none';
       document.getElementById('crosshair').style.display = 'block';
@@ -2993,6 +3425,7 @@
 
       if (state.inCar) {
         state.playerPos.copy(state.inCar.mesh.position);
+        if (state.inCar.twoWheel) poseRider(state.inCar, dt);
         return;
       }
 
@@ -3116,7 +3549,7 @@
       }
       const prompt = document.getElementById('interact-prompt');
       if (nearCar) {
-        prompt.textContent = `按 [F] 驾驶 ${nearCar.name}`;
+        prompt.textContent = `按 [F] ${nearCar.twoWheel ? '骑乘' : '驾驶'} ${nearCar.name}`;
         prompt.style.display = 'block';
       } else {
         prompt.style.display = 'none';
@@ -3164,17 +3597,17 @@
           if (brake) {
             c.speed *= Math.pow(0.03, dt);
           } else if (Math.abs(throttle) > 0.05) {
-            c.speed += throttle * 9.0 * dt;
+            c.speed += throttle * c.accel * dt;
           } else {
             c.speed *= Math.pow(0.15, dt);
           }
-          c.speed = THREE.MathUtils.clamp(c.speed, -6, c.maxSpeed);
+          c.speed = THREE.MathUtils.clamp(c.speed, -c.reverse, c.maxSpeed);
 
           // Smoothly ramp steering angle so turning is steady and controllable
           c.steerAngle += (targetSteer - c.steerAngle) * Math.min(1, dt * 7.5);
-          const speedRatio = Math.min(1, Math.abs(c.speed) / 5.5);
+          const speedRatio = Math.min(1, Math.abs(c.speed) / (c.twoWheel ? 3.5 : 5.5));
           const steerDir = c.speed >= 0 ? 1 : -1;
-          c.mesh.rotation.y += c.steerAngle * 1.25 * speedRatio * steerDir * dt;
+          c.mesh.rotation.y += c.steerAngle * c.turnRate * speedRatio * steerDir * dt;
 
           // Auto-align chase camera gently behind the car when not dragging
           if (!state.isDragging && Math.abs(c.speed) > 1.5) {
@@ -3185,11 +3618,18 @@
             state.camYaw += diff * Math.min(1, dt * 3.2);
           }
 
-          // Front wheel visual steer
-          c.wheels[0].rotation.y = c.steerAngle * 0.35;
-          c.wheels[1].rotation.y = c.steerAngle * 0.35;
+          // Front wheel / fork visual steer
+          c.frontSteer.forEach(sv => { sv.rotation.y = c.steerAngle * (c.twoWheel ? 0.5 : 0.35); });
+          // Two-wheelers lean into the turn with the rider
+          if (c.twoWheel) {
+            const targetLean = THREE.MathUtils.clamp(-c.steerAngle * speedRatio * 0.55, -0.6, 0.6);
+            c.lean += (targetLean - c.lean) * Math.min(1, dt * 6);
+            c.mesh.rotation.z = c.lean;
+            if (c.type === 'bicycle') c.pedalPhase += c.speed * dt * 2.4;
+          }
 
-          AudioSys.updateEngine(true, c.speed / c.maxSpeed);
+          if (c.type === 'bicycle') AudioSys.updateEngine(false, 0);
+          else AudioSys.updateEngine(true, c.speed / c.maxSpeed);
           document.getElementById('speed-val').textContent = Math.round(Math.abs(c.speed) * 3.8);
         } else if (c.aiDrive) {
           if (c.isPolice && state.wanted >= 1) {
@@ -3214,20 +3654,24 @@
           }
         } else {
           c.speed *= Math.pow(0.1, dt);
+          if (c.twoWheel && Math.abs(c.speed) < 0.4) {
+            c.lean += (0.09 - c.lean) * Math.min(1, dt * 3);
+            c.mesh.rotation.z = c.lean;
+          }
         }
 
         if (Math.abs(c.speed) > 0.05) {
           const fwd = new THREE.Vector3(Math.sin(c.mesh.rotation.y), 0, Math.cos(c.mesh.rotation.y));
           const prevPos = c.mesh.position.clone();
           c.mesh.position.addScaledVector(fwd, c.speed * dt);
-          resolveCircleAABB(c.mesh.position, 1.85);
+          resolveCircleAABB(c.mesh.position, c.radius);
           if (c.mesh.position.distanceTo(prevPos) < Math.abs(c.speed * dt) * 0.3) {
             c.speed *= -0.4;
             AudioSys.playCrash();
             if (c.aiDrive) c.mesh.rotation.y += Math.PI / 2;
           }
           // Spin wheels
-          c.wheels.forEach(w => { w.rotation.x += c.speed * dt * 2.2; });
+          c.wheels.forEach(w => { w.rotation.x += c.speed * dt / (c.type === 'suv' ? 0.43 : 0.35); });
         }
 
         // Car vs NPC physical collision & knockback
@@ -3236,10 +3680,10 @@
           const dx = n.mesh.position.x - c.mesh.position.x;
           const dz = n.mesh.position.z - c.mesh.position.z;
           const dist = Math.hypot(dx, dz) || 0.01;
-          if (dist < 2.2) {
+          if (dist < c.npcDist) {
             const nx = dx / dist, nz = dz / dist;
-            n.mesh.position.x = c.mesh.position.x + nx * 2.25;
-            n.mesh.position.z = c.mesh.position.z + nz * 2.25;
+            n.mesh.position.x = c.mesh.position.x + nx * (c.npcDist + 0.05);
+            n.mesh.position.z = c.mesh.position.z + nz * (c.npcDist + 0.05);
             if (Math.abs(c.speed) > 4.5) {
               damageNPC(n, Math.abs(c.speed) * 10, new THREE.Vector3(nx, 0, nz));
               c.speed *= 0.85;
@@ -3253,10 +3697,10 @@
           const dx = state.playerPos.x - c.mesh.position.x;
           const dz = state.playerPos.z - c.mesh.position.z;
           const dist = Math.hypot(dx, dz) || 0.01;
-          if (dist < 2.1) {
+          if (dist < c.radius + 0.3) {
             const nx = dx / dist, nz = dz / dist;
-            state.playerPos.x = c.mesh.position.x + nx * 2.15;
-            state.playerPos.z = c.mesh.position.z + nz * 2.15;
+            state.playerPos.x = c.mesh.position.x + nx * (c.radius + 0.35);
+            state.playerPos.z = c.mesh.position.z + nz * (c.radius + 0.35);
             if (Math.abs(c.speed) > 6) {
               takeDamage(12, '被行驶中的车辆撞伤');
               AudioSys.playCrash();
@@ -3272,7 +3716,7 @@
           const dx = b.mesh.position.x - a.mesh.position.x;
           const dz = b.mesh.position.z - a.mesh.position.z;
           const dist = Math.hypot(dx, dz) || 0.01;
-          const minDist = 3.5;
+          const minDist = (a.radius + b.radius) * 0.92;
           if (dist < minDist) {
             const nx = dx / dist, nz = dz / dist;
             const overlap = (minDist - dist) * 0.5;
@@ -3405,10 +3849,10 @@
     function updateCamera() {
       const right = new THREE.Vector3(Math.cos(state.camYaw), 0, -Math.sin(state.camYaw));
       const target = state.inCar
-        ? state.inCar.mesh.position.clone().add(new THREE.Vector3(0, 1.5, 0))
+        ? state.inCar.mesh.position.clone().add(new THREE.Vector3(0, state.inCar.twoWheel ? 1.25 : 1.5, 0))
         : state.playerPos.clone().add(new THREE.Vector3(0, 1.85, 0)).addScaledVector(right, 0.85);
 
-      const baseDist = state.inCar ? (state.camDistMode ? 10.5 : 7.5) : (state.camDistMode ? 6.2 : 3.8);
+      const baseDist = state.inCar ? (state.inCar.twoWheel ? (state.camDistMode ? 8 : 5.6) : (state.camDistMode ? 10.5 : 7.5)) : (state.camDistMode ? 6.2 : 3.8);
       const offset = new THREE.Vector3(
         Math.sin(state.camYaw) * Math.cos(state.camPitch) * baseDist,
         Math.sin(state.camPitch) * baseDist + 0.45,
@@ -3704,7 +4148,7 @@
         if (state.mapOpen) return;
         if (e.code === 'KeyF') toggleCar();
         if (e.code === 'KeyR') startReload();
-        if (e.code === 'KeyH' && state.inCar) AudioSys.playHorn();
+        if (e.code === 'KeyH' && state.inCar) { if (state.inCar.type === 'bicycle') AudioSys.playPickup(); else AudioSys.playHorn(); }
         if (e.code === 'KeyV') { state.camDistMode = 1 - state.camDistMode; }
         if (e.code === 'Digit1') selectWeapon(0);
         if (e.code === 'Digit2') selectWeapon(1);
@@ -3948,7 +4392,7 @@
 
       document.getElementById('t-car').addEventListener('click', toggleCar);
       document.getElementById('t-reload').addEventListener('click', startReload);
-      document.getElementById('t-horn').addEventListener('click', () => { if (state.inCar) AudioSys.playHorn(); });
+      document.getElementById('t-horn').addEventListener('click', () => { if (state.inCar) { if (state.inCar.type === 'bicycle') AudioSys.playPickup(); else AudioSys.playHorn(); } });
       document.getElementById('t-jump').addEventListener('pointerdown', () => { state.keys['Space'] = true; });
       document.getElementById('t-jump').addEventListener('pointerup', () => { state.keys['Space'] = false; });
       document.getElementById('t-fire').addEventListener('pointerdown', () => {
