@@ -35,6 +35,7 @@
     .star-active { color: #fbbf24; filter: drop-shadow(0 0 6px rgba(251,191,36,0.7)); }
     .star-police-flash { color: #ef4444; }
     .star-dim { color: rgba(255,255,255,0.2); }
+    #clock-display { font-size: 17px; font-weight: 800; color: #fde68a; font-variant-numeric: tabular-nums; text-shadow: 0 2px 4px rgba(0,0,0,0.7); }
     #cash-display { font-size: 20px; font-weight: 800; color: #4ade80; font-variant-numeric: tabular-nums; text-shadow: 0 2px 4px rgba(0,0,0,0.7); }
     .bar-wrap { width: 100%; height: 8px; background: rgba(255,255,255,0.15); border-radius: 99px; overflow: hidden; }
     #hp-bar { width: 100%; height: 100%; background: linear-gradient(90deg, #ef4444, #22c55e); transition: width 0.2s; }
@@ -323,6 +324,7 @@
       <div id="wanted-stars">
         <span class="star-dim">★</span><span class="star-dim">★</span><span class="star-dim">★</span><span class="star-dim">★</span><span class="star-dim">★</span>
       </div>
+      <div id="clock-display">☀️ 08:00</div>
       <div id="cash-display">$500</div>
       <div id="hp-text"><span>生命值 <b id="god-badge" style="display:none;color:#fbbf24;margin-left:4px;">[無敵]</b></span><span id="hp-num">100 / 100</span></div>
       <div class="bar-wrap"><div id="hp-bar"></div></div>
@@ -490,8 +492,12 @@
     const AudioSys = {
       ctx: null,
       muted: false,
-      engineOsc: null,
-      engineGain: null,
+      master: null,      // master gain -> compressor -> destination
+      reverbSend: null,  // convolver send for gunshot / explosion tails
+      noiseBuf: null,
+      engineNodes: null, // { oscA, oscB, noise, filter, gain }
+      engineType: 'car',
+      sirenNodes: null,  // { osc, gain }
       init() {
         if (this.ctx) {
           if (this.ctx.state === 'suspended') this.ctx.resume();
@@ -499,139 +505,254 @@
         }
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
-        this.ctx = new AC();
-        // Continuous engine hum (quiet when on foot)
-        this.engineOsc = this.ctx.createOscillator();
-        this.engineOsc.type = 'sawtooth';
-        this.engineOsc.frequency.value = 55;
-        const filter = this.ctx.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.value = 220;
-        this.engineGain = this.ctx.createGain();
-        this.engineGain.gain.value = 0;
-        this.engineOsc.connect(filter);
-        filter.connect(this.engineGain);
-        this.engineGain.connect(this.ctx.destination);
-        this.engineOsc.start();
+        const ctx = this.ctx = new AC();
+        // Master chain: gentle gain into a compressor so loud
+        // transients (gunshots, explosions) never clip or pierce.
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -18;
+        comp.knee.value = 24;
+        comp.ratio.value = 8;
+        comp.attack.value = 0.003;
+        comp.release.value = 0.24;
+        comp.connect(ctx.destination);
+        this.master = ctx.createGain();
+        this.master.gain.value = 0.85;
+        this.master.connect(comp);
+        // Small generated-impulse reverb for street echo tails.
+        const conv = ctx.createConvolver();
+        const irLen = Math.floor(ctx.sampleRate * 0.9);
+        const ir = ctx.createBuffer(2, irLen, ctx.sampleRate);
+        for (let ch = 0; ch < 2; ch++) {
+          const d = ir.getChannelData(ch);
+          for (let i = 0; i < irLen; i++) {
+            d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / irLen, 2.6) * 0.5;
+          }
+        }
+        conv.buffer = ir;
+        const wet = ctx.createGain();
+        wet.gain.value = 0.5;
+        conv.connect(wet);
+        wet.connect(this.master);
+        this.reverbSend = conv;
+        // Shared 2s white-noise buffer for all noise-based sounds.
+        const nLen = ctx.sampleRate * 2;
+        this.noiseBuf = ctx.createBuffer(1, nLen, ctx.sampleRate);
+        const nd = this.noiseBuf.getChannelData(0);
+        for (let i = 0; i < nLen; i++) nd[i] = Math.random() * 2 - 1;
+        this._buildEngine();
+        this._buildSiren();
+      },
+      _ready() { return !this.muted && !!this.ctx; },
+      // Filtered noise burst with exponential decay.
+      _noise({ dur = 0.15, type = 'lowpass', freq = 1000, freqEnd = null, q = 0.7, gain = 0.3, delay = 0, verb = 0 }) {
+        const ctx = this.ctx, t = ctx.currentTime + delay;
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        src.loop = true;
+        src.playbackRate.value = 0.85 + Math.random() * 0.3;
+        const f = ctx.createBiquadFilter();
+        f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
+        if (freqEnd) f.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), t + dur);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(gain, t);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+        src.connect(f); f.connect(g); g.connect(this.master);
+        if (verb > 0) {
+          const send = ctx.createGain(); send.gain.value = verb;
+          g.connect(send); send.connect(this.reverbSend);
+        }
+        src.start(t, Math.random() * 1.2);
+        src.stop(t + dur + 0.05);
+      },
+      // Simple pitched tone with pitch glide (thumps, bells, coins).
+      _tone({ type = 'sine', f0 = 440, f1 = null, dur = 0.15, gain = 0.15, delay = 0, verb = 0 }) {
+        const ctx = this.ctx, t = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        osc.type = type;
+        osc.frequency.setValueAtTime(f0, t);
+        if (f1) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(gain, t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+        osc.connect(g); g.connect(this.master);
+        if (verb > 0) {
+          const send = ctx.createGain(); send.gain.value = verb;
+          g.connect(send); send.connect(this.reverbSend);
+        }
+        osc.start(t); osc.stop(t + dur + 0.05);
       },
       playShot(type) {
-        if (this.muted || !this.ctx) return;
-        const t = this.ctx.currentTime;
-        // Noise burst
-        const dur = type === 2 ? 0.22 : (type === 1 ? 0.08 : 0.12);
-        const bufSize = Math.floor(this.ctx.sampleRate * dur);
-        const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
-        const data = buf.getChannelData(0);
-        for (let i = 0; i < bufSize; i++) {
-          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.28));
+        if (!this._ready()) return;
+        // Real gunshot = supersonic crack + muzzle blast body + low
+        // thump + street echo. Each gun gets its own balance.
+        if (type === 2) {          // shotgun: deep, wide, heavy
+          this._noise({ dur: 0.05, type: 'highpass', freq: 1800, gain: 0.5 });
+          this._noise({ dur: 0.34, type: 'lowpass', freq: 2600, freqEnd: 220, gain: 0.85, verb: 0.7 });
+          this._tone({ f0: 130, f1: 42, dur: 0.3, gain: 0.55 });
+        } else if (type === 1) {   // SMG: short, snappy, less bass
+          this._noise({ dur: 0.03, type: 'highpass', freq: 2400, gain: 0.42 });
+          this._noise({ dur: 0.11, type: 'bandpass', freq: 1500, freqEnd: 500, q: 0.6, gain: 0.5, verb: 0.35 });
+          this._tone({ f0: 170, f1: 70, dur: 0.09, gain: 0.3 });
+        } else {                   // pistol: crisp crack, medium body
+          this._noise({ dur: 0.035, type: 'highpass', freq: 2200, gain: 0.5 });
+          this._noise({ dur: 0.18, type: 'lowpass', freq: 3400, freqEnd: 350, gain: 0.65, verb: 0.5 });
+          this._tone({ f0: 150, f1: 55, dur: 0.16, gain: 0.4 });
         }
-        const src = this.ctx.createBufferSource();
-        src.buffer = buf;
-        const filter = this.ctx.createBiquadFilter();
-        filter.type = 'bandpass';
-        filter.frequency.value = type === 2 ? 500 : (type === 1 ? 1400 : 1000);
-        const g = this.ctx.createGain();
-        g.gain.setValueAtTime(type === 2 ? 0.45 : 0.28, t);
-        g.gain.exponentialRampToValueAtTime(0.01, t + dur);
-        src.connect(filter);
-        filter.connect(g);
-        g.connect(this.ctx.destination);
-        src.start(t);
+        // Mechanical action click right after the shot.
+        this._noise({ dur: 0.03, type: 'bandpass', freq: 3200, q: 4, gain: 0.1, delay: type === 2 ? 0.16 : 0.05 });
+      },
+      playReload() {
+        if (!this._ready()) return;
+        // Magazine out / in / slide rack: three metallic clicks.
+        this._noise({ dur: 0.04, type: 'bandpass', freq: 1900, q: 5, gain: 0.16 });
+        this._noise({ dur: 0.04, type: 'bandpass', freq: 1400, q: 5, gain: 0.18, delay: 0.32 });
+        this._noise({ dur: 0.06, type: 'bandpass', freq: 2600, q: 4, gain: 0.2, delay: 0.68 });
+        this._tone({ type: 'triangle', f0: 620, f1: 380, dur: 0.05, gain: 0.05, delay: 0.68 });
       },
       playHorn() {
-        if (this.muted || !this.ctx) return;
-        const t = this.ctx.currentTime;
-        [340, 425].forEach(freq => {
-          const osc = this.ctx.createOscillator();
-          osc.type = 'sawtooth';
-          osc.frequency.value = freq;
-          const g = this.ctx.createGain();
-          g.gain.setValueAtTime(0.08, t);
-          g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
-          osc.connect(g);
-          g.connect(this.ctx.destination);
-          osc.start(t);
-          osc.stop(t + 0.28);
+        if (!this._ready()) return;
+        // Dual-tone car horn through a soft lowpass, natural envelope.
+        const ctx = this.ctx, t = ctx.currentTime;
+        const f = ctx.createBiquadFilter();
+        f.type = 'lowpass'; f.frequency.value = 1500;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.16, t + 0.025);
+        g.gain.setValueAtTime(0.16, t + 0.3);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.45);
+        f.connect(g); g.connect(this.master);
+        [392, 494].forEach(freq => {
+          const osc = ctx.createOscillator();
+          osc.type = 'sawtooth'; osc.frequency.value = freq;
+          osc.connect(f); osc.start(t); osc.stop(t + 0.48);
+        });
+      },
+      playBell() {
+        if (!this._ready()) return;
+        // Bicycle bell: two bright metallic dings with inharmonic partials.
+        [0, 0.14].forEach(delay => {
+          [2093, 2637, 3520].forEach((freq, i) => {
+            this._tone({ f0: freq, dur: 0.5 - i * 0.12, gain: 0.09 / (i + 1), delay });
+          });
+          this._noise({ dur: 0.02, type: 'highpass', freq: 5000, gain: 0.05, delay });
         });
       },
       playHit() {
-        if (this.muted || !this.ctx) return;
-        const t = this.ctx.currentTime;
-        const osc = this.ctx.createOscillator();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(260, t);
-        osc.frequency.exponentialRampToValueAtTime(90, t + 0.09);
-        const g = this.ctx.createGain();
-        g.gain.setValueAtTime(0.22, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
-        osc.connect(g);
-        g.connect(this.ctx.destination);
-        osc.start(t);
-        osc.stop(t + 0.09);
+        if (!this._ready()) return;
+        // Soft body thud + cloth slap, no electronic chirp.
+        this._tone({ f0: 150, f1: 62, dur: 0.13, gain: 0.32 });
+        this._noise({ dur: 0.07, type: 'lowpass', freq: 900, freqEnd: 250, gain: 0.22 });
       },
       playCrash() {
-        if (this.muted || !this.ctx) return;
-        const t = this.ctx.currentTime;
-        const osc = this.ctx.createOscillator();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(110, t);
-        osc.frequency.exponentialRampToValueAtTime(38, t + 0.18);
-        const g = this.ctx.createGain();
-        g.gain.setValueAtTime(0.26, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-        osc.connect(g);
-        g.connect(this.ctx.destination);
-        osc.start(t);
-        osc.stop(t + 0.18);
+        if (!this._ready()) return;
+        // Crumple: broadband crunch sweeping down + metal groans + thud.
+        this._noise({ dur: 0.4, type: 'lowpass', freq: 3800, freqEnd: 180, gain: 0.7, verb: 0.4 });
+        this._noise({ dur: 0.16, type: 'bandpass', freq: 2400, q: 2.5, gain: 0.3 });
+        [320, 470, 690].forEach((freq, i) => {
+          this._tone({ type: 'triangle', f0: freq * (0.95 + Math.random() * 0.1), f1: freq * 0.55, dur: 0.32, gain: 0.07, delay: i * 0.03 });
+        });
+        this._tone({ f0: 95, f1: 36, dur: 0.38, gain: 0.5 });
       },
       playPickup() {
-        if (this.muted || !this.ctx) return;
-        const t = this.ctx.currentTime;
-        const osc = this.ctx.createOscillator();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(587, t);
-        osc.frequency.setValueAtTime(880, t + 0.07);
-        const g = this.ctx.createGain();
-        g.gain.setValueAtTime(0.14, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-        osc.connect(g);
-        g.connect(this.ctx.destination);
-        osc.start(t);
-        osc.stop(t + 0.22);
+        if (!this._ready()) return;
+        // Cash / coin: paper swish + soft metallic coin shimmer.
+        this._noise({ dur: 0.12, type: 'bandpass', freq: 2600, freqEnd: 4200, q: 1.2, gain: 0.1 });
+        [1568, 2093].forEach((freq, i) => {
+          this._tone({ f0: freq, dur: 0.34, gain: 0.055, delay: 0.03 + i * 0.055 });
+        });
+      },
+      playMission() {
+        if (!this._ready()) return;
+        // Warm two-note chime for mission complete.
+        this._tone({ type: 'triangle', f0: 659, dur: 0.4, gain: 0.11 });
+        this._tone({ type: 'triangle', f0: 988, dur: 0.55, gain: 0.11, delay: 0.14 });
+        this._tone({ f0: 1319, dur: 0.5, gain: 0.04, delay: 0.14 });
+      },
+      playStep(sprint) {
+        if (!this._ready()) return;
+        // Light shoe tap on asphalt.
+        this._noise({ dur: 0.05, type: 'lowpass', freq: sprint ? 1100 : 800, gain: sprint ? 0.07 : 0.045 });
+        this._tone({ f0: 105, f1: 60, dur: 0.05, gain: 0.035 });
       },
       playExplosion() {
-        if (this.muted || !this.ctx) return;
-        const t = this.ctx.currentTime;
-        const bufSize = Math.floor(this.ctx.sampleRate * 0.55);
-        const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
-        const data = buf.getChannelData(0);
-        for (let i = 0; i < bufSize; i++) {
-          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.3));
-        }
-        const src = this.ctx.createBufferSource();
-        src.buffer = buf;
-        const filter = this.ctx.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.value = 300;
-        const g = this.ctx.createGain();
-        g.gain.setValueAtTime(0.55, t);
-        g.gain.exponentialRampToValueAtTime(0.01, t + 0.55);
-        src.connect(filter);
-        filter.connect(g);
-        g.connect(this.ctx.destination);
-        src.start(t);
+        if (!this._ready()) return;
+        // Initial crack, deep sub boom, long rolling noise tail.
+        this._noise({ dur: 0.06, type: 'highpass', freq: 1200, gain: 0.6 });
+        this._tone({ f0: 110, f1: 26, dur: 1.1, gain: 0.85, verb: 0.5 });
+        this._noise({ dur: 1.25, type: 'lowpass', freq: 1400, freqEnd: 70, gain: 0.85, verb: 0.8 });
+        this._noise({ dur: 0.5, type: 'bandpass', freq: 420, freqEnd: 120, q: 0.8, gain: 0.4, delay: 0.08 });
       },
-      updateEngine(active, speedRatio) {
-        if (!this.engineGain || !this.ctx) return;
+      _buildEngine() {
+        const ctx = this.ctx;
+        // Layered engine: fundamental saw + sub square + exhaust noise,
+        // all through one lowpass whose cutoff follows RPM.
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass'; filter.frequency.value = 320; filter.Q.value = 1.1;
+        const gain = ctx.createGain(); gain.gain.value = 0;
+        filter.connect(gain); gain.connect(this.master);
+        const oscA = ctx.createOscillator(); oscA.type = 'sawtooth'; oscA.frequency.value = 46;
+        const gA = ctx.createGain(); gA.gain.value = 0.5;
+        oscA.connect(gA); gA.connect(filter); oscA.start();
+        const oscB = ctx.createOscillator(); oscB.type = 'square'; oscB.frequency.value = 23;
+        const gB = ctx.createGain(); gB.gain.value = 0.34;
+        oscB.connect(gB); gB.connect(filter); oscB.start();
+        const oscC = ctx.createOscillator(); oscC.type = 'sawtooth'; oscC.frequency.value = 92;
+        const gC = ctx.createGain(); gC.gain.value = 0.16;
+        oscC.connect(gC); gC.connect(filter); oscC.start();
+        const noise = ctx.createBufferSource();
+        noise.buffer = this.noiseBuf; noise.loop = true;
+        const nf = ctx.createBiquadFilter();
+        nf.type = 'bandpass'; nf.frequency.value = 420; nf.Q.value = 0.6;
+        const gN = ctx.createGain(); gN.gain.value = 0.1;
+        noise.connect(nf); nf.connect(gN); gN.connect(filter); noise.start();
+        this.engineNodes = { oscA, oscB, oscC, nf, filter, gain };
+      },
+      updateEngine(active, speedRatio, vehicleType) {
+        if (!this.ctx || !this.engineNodes) return;
+        const t = this.ctx.currentTime;
+        const e = this.engineNodes;
         if (this.muted || !active) {
-          this.engineGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
+          e.gain.gain.setTargetAtTime(0, t, 0.09);
           return;
         }
-        this.engineOsc.frequency.setTargetAtTime(48 + Math.abs(speedRatio) * 115, this.ctx.currentTime, 0.06);
-        this.engineGain.gain.setTargetAtTime(0.045 + Math.abs(speedRatio) * 0.04, this.ctx.currentTime, 0.08);
+        const moto = vehicleType === 'motorcycle';
+        const r = Math.min(1, Math.abs(speedRatio || 0));
+        // Idle is low and mellow; pitch + brightness rise with speed.
+        const base = moto ? 62 + r * 165 : 44 + r * 102;
+        e.oscA.frequency.setTargetAtTime(base, t, 0.07);
+        e.oscB.frequency.setTargetAtTime(base / 2, t, 0.07);
+        e.oscC.frequency.setTargetAtTime(base * 2.02, t, 0.07);
+        e.filter.frequency.setTargetAtTime((moto ? 520 : 300) + r * (moto ? 1500 : 950), t, 0.09);
+        e.nf.frequency.setTargetAtTime(380 + r * 900, t, 0.09);
+        e.gain.gain.setTargetAtTime((moto ? 0.085 : 0.105) + r * 0.075, t, 0.1);
+      },
+      _buildSiren() {
+        const ctx = this.ctx;
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle'; osc.frequency.value = 700;
+        const f = ctx.createBiquadFilter();
+        f.type = 'bandpass'; f.frequency.value = 850; f.Q.value = 1.4;
+        const gain = ctx.createGain(); gain.gain.value = 0;
+        osc.connect(f); f.connect(gain); gain.connect(this.master);
+        osc.start();
+        this.sirenNodes = { osc, gain };
+      },
+      updateSiren(active, distance) {
+        if (!this.ctx || !this.sirenNodes) return;
+        const t = this.ctx.currentTime;
+        const s = this.sirenNodes;
+        if (this.muted || !active) {
+          s.gain.gain.setTargetAtTime(0, t, 0.15);
+          return;
+        }
+        // Classic two-tone wail, volume falls off with distance.
+        const hi = Math.floor(t / 0.42) % 2 === 0;
+        s.osc.frequency.setTargetAtTime(hi ? 960 : 650, t, 0.045);
+        const vol = 0.085 * Math.max(0, 1 - (distance || 60) / 95);
+        s.gain.gain.setTargetAtTime(vol, t, 0.12);
       }
     };
-
     // =========================================================
     // 2. PROCEDURAL TEXTURES
     // =========================================================
@@ -1022,13 +1143,18 @@
       VIS.roofMat = new THREE.MeshStandardMaterial({ map: VIS.roofTex, roughness: 0.98 });
       return VIS;
     }
-    function facadeMaterial(variant, rx, ry) {
-      return new THREE.MeshStandardMaterial({
+    // Day/night registries: materials whose glow follows the clock.
+    const dayNightMats = { facade: [], neon: [], glow: [] };
+    const streetLights = [];
+    function facadeMaterial(variant, rx, ry, base = 0.62, kind = 'facade') {
+      const mat = new THREE.MeshStandardMaterial({
         map: cloneTex(variant.map, rx, ry),
         emissiveMap: cloneTex(variant.emissive, rx, ry),
-        emissive: 0xffffff, emissiveIntensity: 0.62,
+        emissive: 0xffffff, emissiveIntensity: base,
         roughness: 0.92, metalness: 0.02
       });
+      dayNightMats.facade.push({ mat, base, kind });
+      return mat;
     }
     function box(w, h, d, mat, x, y, z, parent) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -1174,11 +1300,13 @@
       lastMouseX: 0,
       lastMouseY: 0,
       joyVec: { x: 0, y: 0 },
-      touchFiring: false
+      touchFiring: false,
+      gameTimeMinutes: 480 // 08:00 start; real 1s = game 1min
     };
 
     // Scene globals
     let scene, camera, renderer, minimapCtx;
+    let sunLight = null, hemiLight = null, sunMesh = null, moonMesh = null, starPoints = null;
     let playerMesh, playerLimbs = {};
     let playerWeapons = [];
     const weaponAnim = {
@@ -1206,8 +1334,8 @@
       minimapCtx = document.getElementById('minimap-canvas').getContext('2d');
 
       scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x96897c); // GTA IV dusk overcast
-      scene.fog = new THREE.Fog(0x96897c, 70, 360);
+      scene.background = new THREE.Color(0x9fc0dd); // 08:00 morning
+      scene.fog = new THREE.Fog(0xb8c9d4, 70, 360);
 
       camera = new THREE.PerspectiveCamera(62, container.clientWidth / container.clientHeight, 0.2, 420);
 
@@ -1220,12 +1348,14 @@
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-      // Lights
+      // Lights (driven by the day/night clock in updateDayNight)
       const hemi = new THREE.HemisphereLight(0xc7cdd4, 0x4a4036, 0.62);
       scene.add(hemi);
+      hemiLight = hemi;
 
       const sun = new THREE.DirectionalLight(0xffd9a8, 1.25);
-      sun.position.set(-110, 72, 55);
+      sun.position.set(120, 90, 55);
+      sunLight = sun;
       sun.castShadow = true;
       sun.shadow.mapSize.width = 2048;
       sun.shadow.mapSize.height = 2048;
@@ -1237,6 +1367,35 @@
       sun.shadow.camera.top = d;
       sun.shadow.camera.bottom = -d;
       scene.add(sun);
+      scene.add(sun.target);
+
+      // Sun / moon discs + star field for the night sky
+      sunMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(11, 16, 12),
+        new THREE.MeshBasicMaterial({ color: 0xfff3c4, fog: false })
+      );
+      scene.add(sunMesh);
+      moonMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(8, 16, 12),
+        new THREE.MeshBasicMaterial({ color: 0xe8eef7, fog: false })
+      );
+      scene.add(moonMesh);
+      {
+        const starGeo = new THREE.BufferGeometry();
+        const pos = [];
+        let seed = 12345;
+        const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+        for (let i = 0; i < 700; i++) {
+          const a = rnd() * Math.PI * 2, e = Math.asin(rnd() * 0.98 + 0.02);
+          pos.push(Math.cos(a) * Math.cos(e) * 385, Math.sin(e) * 385, Math.sin(a) * Math.cos(e) * 385);
+        }
+        starGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        starPoints = new THREE.Points(starGeo, new THREE.PointsMaterial({
+          color: 0xcfe0ff, size: 1.6, sizeAttenuation: false,
+          transparent: true, opacity: 0, fog: false, depthWrite: false
+        }));
+        scene.add(starPoints);
+      }
 
       buildCity();
       buildPlayer();
@@ -1251,6 +1410,7 @@
 
       spawnCars();
       spawnNPCs(24);
+      updateDayNight(0); // apply 08:00 morning look immediately
       setupEvents();
       updateHUD();
 
@@ -1430,10 +1590,8 @@
       // Ground-floor shopfront band
       const shop = vis.shops[hash % vis.shops.length];
       const bandH = Math.min(3.9, h * 0.38);
-      const shopFront = facadeMaterial(shop, Math.max(1, Math.round(w / 15)), 1);
-      const shopSide = facadeMaterial(shop, Math.max(1, Math.round(d / 15)), 1);
-      shopFront.emissiveIntensity = 0.85;
-      shopSide.emissiveIntensity = 0.85;
+      const shopFront = facadeMaterial(shop, Math.max(1, Math.round(w / 15)), 1, 0.85, 'shop');
+      const shopSide = facadeMaterial(shop, Math.max(1, Math.round(d / 15)), 1, 0.85, 'shop');
       const band = new THREE.Mesh(
         new THREE.BoxGeometry(w + 0.36, bandH, d + 0.36),
         [shopSide, shopSide, vis.stoneDark, vis.stoneDark, shopFront, shopFront]
@@ -1452,9 +1610,11 @@
       box(w + 0.75, 0.55, d + 0.75, vis.stone, x, h + 0.45, z);
       box(w - 0.7, 0.4, d - 0.7, vis.roofMat, x, h + 0.85, z);
       // Neon strip under the cornice (front)
+      const stripMat = new THREE.MeshBasicMaterial({ color: neonColor });
+      dayNightMats.neon.push({ mat: stripMat, base: new THREE.Color(neonColor) });
       const strip = new THREE.Mesh(
         new THREE.BoxGeometry(w + 0.8, 0.13, 0.13),
-        new THREE.MeshBasicMaterial({ color: neonColor })
+        stripMat
       );
       strip.position.set(x, h + 0.12, z + d / 2 + 0.36);
       scene.add(strip);
@@ -1521,9 +1681,11 @@
       // Vertical neon sign on some buildings
       if (hash % 3 === 0) {
         const signTex = vis.signs[hash % vis.signs.length];
+        const signMat = new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide });
+        dayNightMats.neon.push({ mat: signMat, base: new THREE.Color(0xffffff) });
         const sign = new THREE.Mesh(
           new THREE.PlaneGeometry(1.55, 6.4),
-          new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide })
+          signMat
         );
         sign.position.set(x + w / 2 - 0.6, Math.min(h - 3.4, 10.5), z + d / 2 + 1.15);
         sign.rotation.y = Math.PI / 2;
@@ -1539,6 +1701,7 @@
         glow.scale.set(6.5, 9, 1);
         glow.position.copy(sign.position);
         scene.add(glow);
+        dayNightMats.glow.push({ mat: glow.material, base: 0.32 });
       }
 
       colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, h });
@@ -1589,6 +1752,7 @@
       lamp.scale.set(1.7, 1.7, 1);
       lamp.position.set(x + 1.35, 2.85, z + d / 2 + 0.4);
       scene.add(lamp);
+      dayNightMats.glow.push({ mat: lamp.material, base: 0.55 });
 
       // Hedges + wall AC
       box(2.9, 0.85, 0.8, vis.hedgeMat, x - 3.4, 0.68, z + d / 2 + 0.75);
@@ -1647,17 +1811,19 @@
       box(0.95, 0.2, 0.5, vis.metal, hx, 7.18, hz);
       const bulb = new THREE.Mesh(
         new THREE.SphereGeometry(0.21, 10, 8),
-        new THREE.MeshBasicMaterial({ color: 0xffd9a0 })
+        new THREE.MeshBasicMaterial({ color: 0x8a8f94 }) // off until 20:00
       );
       bulb.position.set(hx, 7.02, hz);
       scene.add(bulb);
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: vis.glow, transparent: true, opacity: 0.5,
+        map: vis.glow, transparent: true, opacity: 0,
         blending: THREE.AdditiveBlending, depthWrite: false
       }));
       glow.scale.set(4.6, 4.6, 1);
       glow.position.set(hx, 7.0, hz);
+      glow.visible = false;
       scene.add(glow);
+      streetLights.push({ bulbMat: bulb.material, glow, glowMat: glow.material });
     }
 
 
@@ -2972,6 +3138,7 @@
       if (state.reloading) return;
       state.reloading = true;
       state.reloadTimer = 1.05;
+      AudioSys.playReload();
       showToast('正在換彈...');
     }
 
@@ -3140,7 +3307,7 @@
     function advanceMission() {
       const m = STORY_MISSIONS[state.missionIdx];
       state.cash += m.reward;
-      AudioSys.playPickup();
+      AudioSys.playMission();
       showToast(`任務完成！獲得 $${m.reward}`);
       state.missionIdx++;
       state.missionKills = 0;
@@ -3358,12 +3525,148 @@
     // 12. MAIN UPDATE LOOP
     // =========================================================
     let lastTime = performance.now();
+
+    // =========================================================
+    // DAY / NIGHT CLOCK
+    // Start 08:00. Real 1 second = game 1 minute (real 1 min =
+    // game 1 hour, a full game day lasts 24 real minutes).
+    // Streetlights are ON 20:00-06:00 only, OFF all day.
+    // =========================================================
+    const DAY_KEYS = [
+      // hour, sky, fog, hemiSky, hemiGround, hemiI, sunColor, sunI, exposure, night(0..1)
+      [0.0,  0x0a1226, 0x0d1626, 0x2a3a5c, 0x14181f, 0.5, 0x8fb4e8, 0.42, 0.98, 1],
+      [5.0,  0x0d1730, 0x111c30, 0x30405f, 0x161a20, 0.44, 0x8fb4e8, 0.34, 0.95, 1],
+      [6.0,  0x5a6a8c, 0x6a7488, 0x7d8aa5, 0x3a3630, 0.52, 0xffb37a, 0.45, 1.0, 0.55],
+      [7.0,  0x9db8d6, 0xaec3d2, 0xbcccdc, 0x4c463c, 0.66, 0xffe3b8, 1.0, 1.06, 0.12],
+      [8.0,  0x9fc0dd, 0xb8c9d4, 0xc7d6e2, 0x554e42, 0.74, 0xfff2d8, 1.32, 1.09, 0],
+      [12.0, 0x8fb8dc, 0xafc8d8, 0xd2e2ee, 0x5c5548, 0.8, 0xfff8ec, 1.5, 1.1, 0],
+      [16.0, 0x9db4cc, 0xb2bfc9, 0xc2cdd8, 0x554c40, 0.72, 0xffe8c4, 1.24, 1.08, 0],
+      [17.5, 0xc7a37e, 0xc4a98c, 0xcbb59c, 0x4e4234, 0.62, 0xffc98a, 0.95, 1.05, 0.18],
+      [18.5, 0xd98a5a, 0xc98a68, 0xb08a72, 0x40342a, 0.52, 0xff8a4a, 0.55, 1.02, 0.5],
+      [19.5, 0x3c4468, 0x3a405c, 0x55607e, 0x24262c, 0.46, 0x9a86c8, 0.22, 0.98, 0.88],
+      [20.0, 0x101a33, 0x121c30, 0x2e3e60, 0x151920, 0.52, 0x8fb4e8, 0.42, 0.98, 1],
+      [24.0, 0x0a1226, 0x0d1626, 0x2a3a5c, 0x14181f, 0.5, 0x8fb4e8, 0.42, 0.98, 1]
+    ];
+    let lastClockMinute = -1;
+    function streetlightsOn(minutes) {
+      return minutes >= 20 * 60 || minutes < 6 * 60;
+    }
+    function formatClock(minutes) {
+      const m = Math.floor(minutes) % 1440;
+      const hh = String(Math.floor(m / 60)).padStart(2, '0');
+      const mm = String(m % 60).padStart(2, '0');
+      const h = m / 60;
+      const icon = (h >= 5 && h < 7) ? '🌅' : (h >= 7 && h < 17) ? '☀️' : (h >= 17 && h < 19.5) ? '🌇' : '🌙';
+      return `${icon} ${hh}:${mm}`;
+    }
+    function updateDayNight(dt) {
+      // Advance: real 1 second = game 1 minute.
+      if (dt > 0) state.gameTimeMinutes = (state.gameTimeMinutes + dt) % 1440;
+      const mins = state.gameTimeMinutes;
+      const hour = mins / 60;
+      // Interpolate keyframes
+      let a = DAY_KEYS[0], b = DAY_KEYS[DAY_KEYS.length - 1];
+      for (let i = 0; i < DAY_KEYS.length - 1; i++) {
+        if (hour >= DAY_KEYS[i][0] && hour <= DAY_KEYS[i + 1][0]) { a = DAY_KEYS[i]; b = DAY_KEYS[i + 1]; break; }
+      }
+      const span = Math.max(0.0001, b[0] - a[0]);
+      const t = THREE.MathUtils.clamp((hour - a[0]) / span, 0, 1);
+      const mixC = (ca, cb) => new THREE.Color(ca).lerp(new THREE.Color(cb), t);
+      const mixN = (na, nb) => na + (nb - na) * t;
+      const night = mixN(a[9], b[9]);
+      if (scene) {
+        scene.background.copy(mixC(a[1], b[1]));
+        if (scene.fog) scene.fog.color.copy(mixC(a[2], b[2]));
+      }
+      if (renderer) renderer.toneMappingExposure = mixN(a[8], b[8]);
+      if (hemiLight) {
+        hemiLight.color.copy(mixC(a[3], b[3]));
+        hemiLight.groundColor.copy(mixC(a[4], b[4]));
+        hemiLight.intensity = mixN(a[5], b[5]);
+      }
+      // Sun path 06:00 east -> noon high -> 18:00 west; moon opposite.
+      const sunAng = (hour - 6) / 12 * Math.PI;
+      const sunDir = new THREE.Vector3(Math.cos(sunAng), Math.sin(sunAng), 0.38).normalize();
+      const moonAng = ((hour + 6) % 24 - 6) / 12 * Math.PI;
+      const moonDir = new THREE.Vector3(Math.cos(moonAng), Math.sin(moonAng), -0.3).normalize();
+      const isDay = sunDir.y > -0.04;
+      if (sunLight) {
+        const dir = isDay ? sunDir : moonDir;
+        sunLight.position.copy(dir).multiplyScalar(190);
+        sunLight.color.copy(mixC(a[6], b[6]));
+        sunLight.intensity = mixN(a[7], b[7]);
+      }
+      if (sunMesh) {
+        sunMesh.position.copy(sunDir).multiplyScalar(370);
+        sunMesh.visible = sunDir.y > -0.06;
+      }
+      if (moonMesh) {
+        moonMesh.position.copy(moonDir).multiplyScalar(370);
+        moonMesh.visible = moonDir.y > -0.06 && night > 0.25;
+      }
+      if (starPoints) starPoints.material.opacity = night * 0.9;
+      // Streetlights: strictly 20:00-06:00.
+      const lampsOn = streetlightsOn(mins);
+      for (const lamp of streetLights) {
+        lamp.bulbMat.color.setHex(lampsOn ? 0xffd9a0 : 0x8a8f94);
+        lamp.glow.visible = lampsOn;
+        lamp.glowMat.opacity = lampsOn ? 0.5 : 0;
+      }
+      // Building windows / shops / neon / vehicle lights follow night.
+      for (const e of dayNightMats.facade) {
+        e.mat.emissiveIntensity = e.base * (e.kind === 'shop'
+          ? 0.32 + 0.9 * night
+          : 0.14 + 1.0 * night);
+      }
+      const neonScale = 0.34 + 0.8 * night;
+      for (const e of dayNightMats.neon) e.mat.color.copy(e.base).multiplyScalar(neonScale);
+      for (const e of dayNightMats.glow) e.mat.opacity = e.base * (0.06 + 0.94 * night);
+      if (typeof VEH_MAT !== 'undefined') {
+        if (VEH_MAT.vHead) VEH_MAT.vHead.emissiveIntensity = 0.22 + 1.25 * night;
+        if (VEH_MAT.vTail) VEH_MAT.vTail.emissiveIntensity = 0.3 + 0.85 * night;
+        if (VEH_MAT.taxiSign) VEH_MAT.taxiSign.emissiveIntensity = 0.3 + 0.8 * night;
+      }
+      // HUD clock (only touch DOM when the minute changes)
+      const curMin = Math.floor(mins);
+      if (curMin !== lastClockMinute) {
+        lastClockMinute = curMin;
+        const el = document.getElementById('clock-display');
+        if (el) el.textContent = formatClock(mins);
+      }
+      return { night, lampsOn };
+    }
+    // Debug / test hook: jump the clock (also handy in console).
+    window.__setGameTime = (hh, mm = 0) => {
+      state.gameTimeMinutes = ((hh * 60 + mm) % 1440 + 1440) % 1440;
+      lastClockMinute = -1;
+      return updateDayNight(0);
+    };
+    window.__gameClock = () => ({
+      minutes: state.gameTimeMinutes,
+      text: formatClock(state.gameTimeMinutes),
+      lampsOn: streetlightsOn(state.gameTimeMinutes),
+      lampCount: streetLights.length,
+      lampsLit: streetLights.filter(l => l.glow.visible).length
+    });
+
     function animate(now) {
       requestAnimationFrame(animate);
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      const rawDt = (now - lastTime) / 1000;
+      const dt = Math.min(0.05, rawDt);
       lastTime = now;
 
       if (!state.paused && !state.wasted && !state.mapOpen) {
+        updateDayNight(window.__freezeClock ? 0 : Math.min(rawDt, 2)); // clock uses real elapsed time, frame-rate independent
+        // Police siren follows the nearest police car while wanted.
+        if (state.wanted >= 1) {
+          let nearest = 1e9;
+          for (const c of cars) {
+            if (c.isPolice && !c.dead) nearest = Math.min(nearest, c.mesh.position.distanceTo(state.playerPos));
+          }
+          AudioSys.updateSiren(nearest < 1e8, nearest);
+        } else {
+          AudioSys.updateSiren(false, 0);
+        }
         updatePlayer(dt);
         updateCars(dt, now);
         updateNPCs(dt);
@@ -3448,7 +3751,9 @@
         moveDir.normalize();
         state.playerPos.addScaledVector(moveDir, speed * dt);
         state.playerYaw = Math.atan2(moveDir.x, moveDir.z);
+        const prevStep = Math.floor(state.walkPhase / Math.PI);
         state.walkPhase += dt * (sprint ? 14 : 9);
+        if (state.onGround && Math.floor(state.walkPhase / Math.PI) !== prevStep) AudioSys.playStep(sprint);
       } else {
         // Face camera aim direction when standing
         state.playerYaw = state.camYaw + Math.PI;
@@ -3629,7 +3934,7 @@
           }
 
           if (c.type === 'bicycle') AudioSys.updateEngine(false, 0);
-          else AudioSys.updateEngine(true, c.speed / c.maxSpeed);
+          else AudioSys.updateEngine(true, c.speed / c.maxSpeed, c.type);
           document.getElementById('speed-val').textContent = Math.round(Math.abs(c.speed) * 3.8);
         } else if (c.aiDrive) {
           if (c.isPolice && state.wanted >= 1) {
@@ -4148,7 +4453,7 @@
         if (state.mapOpen) return;
         if (e.code === 'KeyF') toggleCar();
         if (e.code === 'KeyR') startReload();
-        if (e.code === 'KeyH' && state.inCar) { if (state.inCar.type === 'bicycle') AudioSys.playPickup(); else AudioSys.playHorn(); }
+        if (e.code === 'KeyH' && state.inCar) { if (state.inCar.type === 'bicycle') AudioSys.playBell(); else AudioSys.playHorn(); }
         if (e.code === 'KeyV') { state.camDistMode = 1 - state.camDistMode; }
         if (e.code === 'Digit1') selectWeapon(0);
         if (e.code === 'Digit2') selectWeapon(1);
@@ -4392,7 +4697,7 @@
 
       document.getElementById('t-car').addEventListener('click', toggleCar);
       document.getElementById('t-reload').addEventListener('click', startReload);
-      document.getElementById('t-horn').addEventListener('click', () => { if (state.inCar) { if (state.inCar.type === 'bicycle') AudioSys.playPickup(); else AudioSys.playHorn(); } });
+      document.getElementById('t-horn').addEventListener('click', () => { if (state.inCar) { if (state.inCar.type === 'bicycle') AudioSys.playBell(); else AudioSys.playHorn(); } });
       document.getElementById('t-jump').addEventListener('pointerdown', () => { state.keys['Space'] = true; });
       document.getElementById('t-jump').addEventListener('pointerup', () => { state.keys['Space'] = false; });
       document.getElementById('t-fire').addEventListener('pointerdown', () => {
