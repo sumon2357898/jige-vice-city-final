@@ -1,0 +1,10 @@
+{
+  "name": "霁哥罪恶城市最终版",
+  "short_name": "罪恶城市最终版",
+  "description": "3D开放世界驾驶射击游戏 · GTA IV风格建筑最终版",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b0f19",
+  "theme_color": "#0b0f19",
+  "orientation": "any"
+}
