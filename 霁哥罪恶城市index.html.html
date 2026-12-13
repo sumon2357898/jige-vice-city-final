@@ -1657,103 +1657,371 @@
 
 
     // =========================================================
-    // 6. BUILD PLAYER CHARACTER
+    // 6. BUILD PLAYER CHARACTER (realistic human proportions)
     // =========================================================
-    function buildHumanoid(shirtColor, pantsColor, hasGun, isPlayer = false) {
+    // Shared geometry / materials / procedural clothing textures.
+    // Height ~1.80 units, head ~0.24 (about 1:7.5 head-to-body).
+    const CHAR_GEO = {};
+    const CHAR_MAT = {};
+    const CHAR_TEX = {};
+    function charGeo(key, make) {
+      if (!CHAR_GEO[key]) CHAR_GEO[key] = make();
+      return CHAR_GEO[key];
+    }
+    function charMat(key, make) {
+      if (!CHAR_MAT[key]) CHAR_MAT[key] = make();
+      return CHAR_MAT[key];
+    }
+    function makeClothTexture(kind) {
+      if (CHAR_TEX[kind]) return CHAR_TEX[kind];
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const x = c.getContext('2d');
+      let seed = kind.length * 977 + 131;
+      const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      const wrinkles = (n, alpha) => {
+        for (let i = 0; i < n; i++) {
+          x.strokeStyle = rnd() > 0.5 ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha * 0.8})`;
+          x.lineWidth = 1 + rnd() * 2.5;
+          x.beginPath();
+          const sx = rnd() * 256, sy = rnd() * 256;
+          x.moveTo(sx, sy);
+          x.quadraticCurveTo(sx + (rnd() - 0.5) * 70, sy + 20 + rnd() * 50, sx + (rnd() - 0.5) * 40, sy + 55 + rnd() * 80);
+          x.stroke();
+        }
+      };
+      const grain = (n, alpha) => {
+        for (let i = 0; i < n; i++) {
+          x.fillStyle = rnd() > 0.5 ? `rgba(255,255,255,${alpha})` : `rgba(0,0,0,${alpha})`;
+          x.fillRect(rnd() * 256, rnd() * 256, 2, 2);
+        }
+      };
+      if (kind === 'jacket') {
+        x.fillStyle = '#c9ced6'; x.fillRect(0, 0, 256, 256);
+        const g = x.createLinearGradient(0, 0, 256, 0);
+        g.addColorStop(0, 'rgba(0,0,0,0.34)'); g.addColorStop(0.5, 'rgba(255,255,255,0.10)'); g.addColorStop(1, 'rgba(0,0,0,0.34)');
+        x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+        x.fillStyle = 'rgba(20,24,32,0.85)'; x.fillRect(124, 18, 8, 238); // zipper
+        x.fillStyle = 'rgba(230,235,240,0.9)';
+        for (let yy = 26; yy < 250; yy += 9) x.fillRect(126, yy, 4, 3);
+        x.strokeStyle = 'rgba(0,0,0,0.45)'; x.lineWidth = 3;
+        x.strokeRect(72, 150, 42, 34); x.strokeRect(142, 150, 42, 34); // pockets
+        x.beginPath(); x.moveTo(52, 42); x.lineTo(104, 86); x.moveTo(204, 42); x.lineTo(152, 86); x.stroke(); // chest seams
+        x.fillStyle = 'rgba(0,0,0,0.28)'; x.fillRect(0, 232, 256, 24); // hem ribbing
+        wrinkles(26, 0.16); grain(700, 0.05);
+      } else if (kind === 'police') {
+        x.fillStyle = '#aebdd2'; x.fillRect(0, 0, 256, 256);
+        const g = x.createLinearGradient(0, 0, 256, 0);
+        g.addColorStop(0, 'rgba(0,0,0,0.30)'); g.addColorStop(0.5, 'rgba(255,255,255,0.08)'); g.addColorStop(1, 'rgba(0,0,0,0.30)');
+        x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+        x.fillStyle = 'rgba(15,20,34,0.8)'; x.fillRect(122, 14, 12, 242); // placket
+        x.fillStyle = '#e8edf4';
+        for (let yy = 42; yy < 240; yy += 34) { x.beginPath(); x.arc(128, yy, 4, 0, 7); x.fill(); }
+        x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = 3;
+        x.strokeRect(66, 96, 44, 38); x.strokeRect(146, 96, 44, 38); // chest pockets
+        x.fillStyle = '#f5c542'; x.beginPath(); x.arc(168, 66, 13, 0, 7); x.fill(); // badge
+        x.fillStyle = '#8a6414'; x.beginPath(); x.arc(168, 66, 7, 0, 7); x.fill();
+        x.fillStyle = 'rgba(220,235,255,0.85)'; x.fillRect(0, 196, 256, 10); // reflective stripe
+        wrinkles(16, 0.12); grain(500, 0.04);
+      } else if (kind === 'shirt') {
+        x.fillStyle = '#dfe3e8'; x.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 256; i += 18) { x.fillStyle = 'rgba(0,0,0,0.10)'; x.fillRect(i, 0, 5, 256); } // stripes
+        x.fillStyle = 'rgba(30,34,44,0.75)'; x.fillRect(124, 20, 8, 236);
+        x.fillStyle = '#f2f4f7';
+        for (let yy = 44; yy < 240; yy += 32) { x.beginPath(); x.arc(128, yy, 3.5, 0, 7); x.fill(); }
+        x.strokeStyle = 'rgba(0,0,0,0.4)'; x.lineWidth = 3; x.strokeRect(76, 92, 38, 34);
+        wrinkles(30, 0.14); grain(600, 0.04);
+      } else if (kind === 'dress') {
+        x.fillStyle = '#e6e2ea'; x.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 60; i++) {
+          x.fillStyle = `rgba(90,40,90,${0.12 + rnd() * 0.2})`;
+          x.beginPath(); x.arc(rnd() * 256, rnd() * 256, 3 + rnd() * 7, 0, 7); x.fill();
+        }
+        x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(0, 196, 256, 14); // waistband
+        wrinkles(22, 0.13); grain(500, 0.04);
+      } else if (kind === 'skirt') {
+        x.fillStyle = '#ddd6e2'; x.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 256; i += 16) {
+          x.fillStyle = i % 32 ? 'rgba(0,0,0,0.20)' : 'rgba(255,255,255,0.18)';
+          x.fillRect(i, 0, 8, 256); // pleats
+        }
+        x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(0, 0, 256, 22);
+        wrinkles(14, 0.12);
+      } else if (kind === 'jeansLower' || kind === 'trousersLower') {
+        x.fillStyle = kind === 'jeansLower' ? '#a9bccd' : '#bcc0c7'; x.fillRect(0, 0, 256, 256);
+        if (kind === 'jeansLower') { for (let i = 0; i < 256; i += 3) { x.fillStyle = 'rgba(255,255,255,0.05)'; x.fillRect(i, 0, 1, 256); } }
+        x.strokeStyle = 'rgba(240,180,90,0.55)'; x.lineWidth = 2.5;
+        x.beginPath(); x.moveTo(128, 0); x.lineTo(128, 256); x.stroke();
+        x.fillStyle = 'rgba(0,0,0,0.16)'; x.fillRect(0, 238, 256, 18);
+        wrinkles(20, 0.14); grain(700, 0.05);
+      } else if (kind === 'jeans' || kind === 'trousers' || kind === 'shorts') {
+        x.fillStyle = kind === 'jeans' ? '#b4c3d4' : '#c4c8ce'; x.fillRect(0, 0, 256, 256);
+        if (kind === 'jeans') {
+          for (let i = 0; i < 256; i += 3) { x.fillStyle = 'rgba(255,255,255,0.05)'; x.fillRect(i, 0, 1, 256); }
+          const fade = x.createRadialGradient(128, 90, 8, 128, 90, 95);
+          fade.addColorStop(0, 'rgba(255,255,255,0.34)'); fade.addColorStop(1, 'rgba(255,255,255,0)');
+          x.fillStyle = fade; x.fillRect(0, 0, 256, 200); // thigh fade
+        }
+        x.strokeStyle = 'rgba(240,180,90,0.75)'; x.lineWidth = 2.5; // stitching
+        x.beginPath(); x.moveTo(128, 6); x.lineTo(128, 250); x.stroke();
+        x.beginPath(); x.arc(88, 26, 34, 0.15, 1.7); x.stroke();
+        x.beginPath(); x.arc(168, 26, 34, 1.45, 3.0); x.stroke(); // front pockets
+        x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(0, 0, 256, 20); // waistband
+        x.fillStyle = 'rgba(0,0,0,0.20)'; x.fillRect(0, 234, 256, 22); // cuff
+        wrinkles(24, 0.15); grain(800, 0.05);
+      } else { // tee
+        x.fillStyle = '#eceef0'; x.fillRect(0, 0, 256, 256);
+        x.fillStyle = 'rgba(25,28,38,0.78)'; x.fillRect(58, 92, 140, 16); // chest graphic stripe
+        x.fillStyle = 'rgba(25,28,38,0.55)'; x.fillRect(82, 118, 92, 9);
+        x.beginPath(); x.arc(128, 66, 24, 0, 7); x.strokeStyle = 'rgba(25,28,38,0.65)'; x.lineWidth = 6; x.stroke();
+        x.fillStyle = 'rgba(0,0,0,0.20)'; x.fillRect(0, 236, 256, 20);
+        x.beginPath(); x.arc(128, 2, 42, 0.15, Math.PI - 0.15); x.strokeStyle = 'rgba(0,0,0,0.45)'; x.lineWidth = 9; x.stroke(); // neckline
+        wrinkles(34, 0.15); grain(700, 0.04);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      tex.anisotropy = 4;
+      CHAR_TEX[kind] = tex;
+      return tex;
+    }
+    const SKIN_TONES = [0xe0aa7e, 0xcf9468, 0xba7c52, 0x96582f, 0x74452a, 0x553322];
+    const HAIR_COLORS = [0x17130f, 0x2b1d12, 0x4a2f1a, 0x6e5636, 0x9a9a9a, 0x3a3a42];
+    function skinMaterial(tone) {
+      return charMat('skin' + tone, () => new THREE.MeshStandardMaterial({ color: new THREE.Color(tone).convertSRGBToLinear(), roughness: 0.62 }));
+    }
+    function buildHumanoid(shirtColor, pantsColor, hasGun, isPlayer = false, isPolice = false) {
       const group = new THREE.Group();
-      const skinMat = new THREE.MeshStandardMaterial({ color: 0xfdba74, roughness: 0.55 });
-      const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.55 });
-      const pantsMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.7 });
-      const shoeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
-      const hairMat = new THREE.MeshStandardMaterial({ color: isPlayer ? 0x1e1b4b : 0x27272a, roughness: 0.75 });
+      const body = new THREE.Group();
+      group.add(body);
+      const female = !isPlayer && !isPolice && Math.random() < 0.42;
+      const skinTone = isPlayer ? SKIN_TONES[1] : SKIN_TONES[Math.floor(Math.random() * SKIN_TONES.length)];
+      const skinMat = skinMaterial(skinTone);
+      const hairColor = isPlayer ? 0x14100c : HAIR_COLORS[Math.floor(Math.random() * HAIR_COLORS.length)];
+      const hairMat = charMat('hair' + hairColor, () => new THREE.MeshStandardMaterial({ color: new THREE.Color(hairColor).convertSRGBToLinear(), roughness: 0.82 }));
 
-      // Smooth tapered torso (jacket) + belt
-      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.26, 0.84, 14), shirtMat);
-      torso.scale.set(1.15, 1, 0.72);
-      torso.position.y = 1.32;
-      torso.castShadow = true;
-      group.add(torso);
+      // Outfit selection
+      let topKind = 'tee', bottomKind = 'jeans', longSleeve = false, skirt = false;
+      const npcPants = [0x2f4a6b, 0x334155, 0x4b3a2a, 0x22262e, 0x5b6470, 0x3d4a3a];
+      if (isPlayer) { topKind = 'jacket'; bottomKind = 'jeans'; longSleeve = true; }
+      else if (isPolice) { topKind = 'police'; bottomKind = 'trousers'; longSleeve = true; }
+      else {
+        const roll = Math.random();
+        if (female && roll < 0.34) { topKind = 'dress'; skirt = true; }
+        else if (roll < 0.52) { topKind = 'tee'; }
+        else if (roll < 0.74) { topKind = 'shirt'; longSleeve = Math.random() < 0.5; }
+        else { topKind = 'jacket'; longSleeve = true; }
+        const bRoll = Math.random();
+        if (skirt) bottomKind = 'skirt';
+        else if (bRoll < 0.5) bottomKind = 'jeans';
+        else if (bRoll < 0.78) bottomKind = 'trousers';
+        else bottomKind = 'shorts';
+        pantsColor = npcPants[Math.floor(Math.random() * npcPants.length)];
+      }
+      // Torso material is unique per person so NPC hit-flash emissive works.
+      const shirtMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(shirtColor).convertSRGBToLinear(), map: makeClothTexture(topKind), roughness: 0.78 });
+      const pantsMat = charMat('pants' + bottomKind + pantsColor, () =>
+        new THREE.MeshStandardMaterial({ color: new THREE.Color(pantsColor).convertSRGBToLinear(), map: makeClothTexture(bottomKind === 'skirt' ? 'jeans' : bottomKind), roughness: 0.85 }));
+      const pantsLowerMat = charMat('pantsLower' + bottomKind + pantsColor, () =>
+        new THREE.MeshStandardMaterial({ color: new THREE.Color(pantsColor).convertSRGBToLinear(), map: makeClothTexture(bottomKind === 'jeans' ? 'jeansLower' : 'trousersLower'), roughness: 0.85 }));
+      const shoeColors = isPolice ? [0x14161a] : [0xf1f5f9, 0x1f2937, 0x7f1d1d, 0x1e3a5f, 0x44403c];
+      const shoeColor = isPlayer ? 0xe8edf2 : shoeColors[Math.floor(Math.random() * shoeColors.length)];
+      const shoeMat = charMat('shoe' + shoeColor, () => new THREE.MeshStandardMaterial({ color: shoeColor, roughness: 0.55 }));
+      const soleMat = charMat('sole', () => new THREE.MeshStandardMaterial({ color: 0xd8dce2, roughness: 0.8 }));
+      const darkMat = charMat('darkMetal', () => new THREE.MeshStandardMaterial({ color: 0x1c2129, metalness: 0.55, roughness: 0.4 }));
 
-      const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.1, 14), shoeMat);
-      belt.scale.set(1.15, 1, 0.74);
-      belt.position.y = 0.92;
-      group.add(belt);
+      const add = (parent, geo, mat, x, y, z, shadow) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z);
+        if (shadow) m.castShadow = true;
+        parent.add(m);
+        return m;
+      };
 
-      // Smooth rounded head + hair + sunglasses
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 14), skinMat);
-      head.position.y = 2.02;
-      head.castShadow = true;
-      group.add(head);
-
-      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
-      hair.position.y = 2.05;
-      hair.rotation.x = -0.18;
-      group.add(hair);
-
-      if (isPlayer) {
-        const glasses = new THREE.Mesh(
-          new THREE.BoxGeometry(0.34, 0.08, 0.12),
-          new THREE.MeshStandardMaterial({ color: 0x020617, metalness: 0.8, roughness: 0.2 })
-        );
-        glasses.position.set(0, 2.03, 0.2);
-        group.add(glasses);
+      // ---- Pelvis, torso (chest/waist curve), collar, belt ----
+      const hips = add(body, charGeo('hips', () => new THREE.CylinderGeometry(0.132, 0.148, 0.22, 14, 1, false, Math.PI, Math.PI * 2)),
+        skirt ? shirtMat : pantsMat, 0, 0.99, 0, true);
+      hips.scale.set(female ? 1.24 : 1.16, 1, 0.78);
+      const torso = add(body, charGeo('chest', () => new THREE.CylinderGeometry(0.158, 0.12, 0.52, 16, 1, false, Math.PI, Math.PI * 2)),
+        shirtMat, 0, 1.30, 0, true);
+      torso.scale.set(female ? 1.14 : 1.25, 1, 0.74);
+      const belt = add(body, charGeo('belt', () => new THREE.CylinderGeometry(0.14, 0.145, 0.06, 18)),
+        charMat('beltMat', () => new THREE.MeshStandardMaterial({ color: 0x211a14, roughness: 0.6 })), 0, 1.085, 0, false);
+      belt.scale.set(1.18, 1, 0.8);
+      if (topKind === 'jacket' || topKind === 'police') {
+        const collar = add(body, charGeo('collar', () => new THREE.CylinderGeometry(0.082, 0.108, 0.075, 16, 1, true)), shirtMat, 0, 1.575, 0, false);
+        collar.scale.set(1.15, 1, 0.9);
+      }
+      if (skirt) {
+        const skirtMesh = add(body, charGeo('skirt', () => new THREE.CylinderGeometry(0.155, 0.25, 0.44, 16, 1, true)),
+          new THREE.MeshStandardMaterial({ color: shirtColor, map: makeClothTexture('skirt'), roughness: 0.85, side: THREE.DoubleSide }), 0, 0.86, 0, true);
+        skirtMesh.scale.set(1.12, 1, 0.86);
+      }
+      if (isPolice) {
+        // Belt gear: holster + radio pouch
+        add(body, charGeo('holster', () => new THREE.BoxGeometry(0.07, 0.17, 0.1)), darkMat, 0.185, 1.0, 0.02, false);
+        add(body, charGeo('pouch', () => new THREE.BoxGeometry(0.09, 0.11, 0.06)), darkMat, -0.17, 1.03, 0.05, false);
+        add(body, charGeo('badge', () => new THREE.BoxGeometry(0.04, 0.05, 0.012)),
+          charMat('gold', () => new THREE.MeshStandardMaterial({ color: 0xf5c542, metalness: 0.8, roughness: 0.3 })), 0.085, 1.44, 0.118, false);
       }
 
-      // Smooth cylindrical legs + rounded shoes
-      const makeLeg = (x) => {
-        const legPivot = new THREE.Group();
-        legPivot.position.set(x, 0.88, 0);
-        const legMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.095, 0.78, 12), pantsMat);
-        legMesh.position.y = -0.4;
-        legMesh.castShadow = true;
-        legPivot.add(legMesh);
-        const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), shoeMat);
-        shoe.scale.set(0.95, 0.6, 1.45);
-        shoe.position.set(0, -0.82, 0.05);
-        legPivot.add(shoe);
-        group.add(legPivot);
-        return legPivot;
-      };
-      const legL = makeLeg(-0.16);
-      const legR = makeLeg(0.16);
+      // ---- Neck & head with face ----
+      add(body, charGeo('neck', () => new THREE.CylinderGeometry(0.042, 0.05, 0.13, 12)), skinMat, 0, 1.565, 0, false);
+      const head = new THREE.Group();
+      head.position.set(0, 1.575, 0);
+      body.add(head);
+      const skull = add(head, charGeo('skull', () => new THREE.SphereGeometry(0.105, 18, 14)), skinMat, 0, 0.115, 0, true);
+      skull.scale.set(0.84, 1.06, 0.92);
+      const jaw = add(head, charGeo('jaw', () => new THREE.SphereGeometry(0.078, 14, 10)), skinMat, 0, 0.045, 0.014, false);
+      jaw.scale.set(0.84, 0.82, 0.92);
+      const eyeMat = charMat('eye', () => new THREE.MeshStandardMaterial({ color: 0x1a120c, roughness: 0.25 }));
+      const browMat = charMat('brow' + hairColor, () => new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.9 }));
+      [-1, 1].forEach(s => {
+        const eye = add(head, charGeo('eye', () => new THREE.SphereGeometry(0.0145, 10, 8)), eyeMat, s * 0.034, 0.12, 0.088, false);
+        eye.scale.set(1.25, 0.72, 0.55);
+        const brow = add(head, charGeo('brow', () => new THREE.BoxGeometry(0.04, 0.009, 0.012)), browMat, s * 0.035, 0.146, 0.089, false);
+        brow.rotation.z = -s * 0.14;
+        const ear = add(head, charGeo('ear', () => new THREE.SphereGeometry(0.021, 10, 8)), skinMat, s * 0.083, 0.105, 0.002, false);
+        ear.scale.set(0.42, 1, 0.68);
+      });
+      const nose = add(head, charGeo('nose', () => new THREE.CylinderGeometry(0.007, 0.018, 0.06, 10)), skinMat, 0, 0.088, 0.094, false);
+      nose.rotation.x = 0.5;
+      const lips = add(head, charGeo('lips', () => new THREE.SphereGeometry(0.02, 12, 8)),
+        charMat('lips', () => new THREE.MeshStandardMaterial({ color: new THREE.Color(0x8f463e).convertSRGBToLinear(), roughness: 0.55 })), 0, 0.042, 0.084, false);
+      lips.scale.set(1.55, 0.42, 0.5);
 
-      // Smooth cylindrical arms + shoulder joints + hands
-      const makeArm = (x) => {
+      // ---- Hair styles / police cap / sunglasses ----
+      const hairStyle = isPlayer ? 'short' : isPolice ? 'buzz'
+        : female ? ['long', 'ponytail', 'short', 'long'][Math.floor(Math.random() * 4)]
+        : ['short', 'buzz', 'short', 'bald', 'cap'][Math.floor(Math.random() * 5)];
+      if (hairStyle !== 'bald') {
+        const cap = add(head, charGeo('hairCap', () => new THREE.SphereGeometry(0.112, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56)), hairMat, 0, 0.128, -0.006, true);
+        cap.scale.set(0.86, 1.08, 0.96);
+        cap.rotation.x = hairStyle === 'buzz' ? -0.16 : -0.3;
+        if (hairStyle === 'buzz') cap.scale.multiplyScalar(0.97);
+      } else {
+        const side = add(head, charGeo('hairSide', () => new THREE.TorusGeometry(0.088, 0.016, 8, 18, Math.PI)), hairMat, 0, 0.115, -0.01, false);
+        side.rotation.set(0.2, 0, Math.PI);
+        side.scale.set(0.92, 1.05, 1);
+      }
+      if (hairStyle === 'long') {
+        const back = add(head, charGeo('hairBack', () => new THREE.SphereGeometry(0.1, 16, 12)), hairMat, 0, -0.06, -0.062, true);
+        back.scale.set(0.95, 2.5, 0.62);
+        [-1, 1].forEach(s => {
+          const strand = add(head, charGeo('hairStrand', () => new THREE.SphereGeometry(0.045, 10, 8)), hairMat, s * 0.082, -0.02, 0.028, false);
+          strand.scale.set(0.55, 2.6, 0.7);
+        });
+      }
+      if (hairStyle === 'ponytail') {
+        const tail = add(head, charGeo('ponytail', () => new THREE.CylinderGeometry(0.03, 0.016, 0.34, 10)), hairMat, 0, -0.02, -0.115, true);
+        tail.rotation.x = 0.24;
+      }
+      if (hairStyle === 'cap' || isPolice) {
+        const capMat = isPolice
+          ? charMat('policeCap', () => new THREE.MeshStandardMaterial({ color: 0x16233f, roughness: 0.7 }))
+          : charMat('cap' + shirtColor, () => new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.8 }));
+        const dome = add(head, charGeo('capDome', () => new THREE.SphereGeometry(0.112, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.52)), capMat, 0, 0.135, -0.006, true);
+        dome.scale.set(0.84, 1.02, 0.95);
+        const brim = add(head, charGeo('capBrim', () => new THREE.CylinderGeometry(0.085, 0.095, 0.014, 18)), capMat, 0, 0.163, 0.085, false);
+        brim.scale.set(0.95, 1, 1.25);
+        if (isPolice) add(head, charGeo('capBadge', () => new THREE.BoxGeometry(0.035, 0.035, 0.01)),
+          charMat('gold', () => new THREE.MeshStandardMaterial({ color: 0xf5c542, metalness: 0.8, roughness: 0.3 })), 0, 0.185, 0.092, false);
+      }
+      if (isPlayer) {
+        const lensMat = charMat('lens', () => new THREE.MeshStandardMaterial({ color: 0x0a0f16, metalness: 0.85, roughness: 0.12 }));
+        [-1, 1].forEach(s => {
+          const lens = add(head, charGeo('lens', () => new THREE.SphereGeometry(0.034, 14, 10)), lensMat, s * 0.04, 0.124, 0.088, false);
+          lens.scale.set(1.25, 0.85, 0.38);
+          const temple = add(head, charGeo('temple', () => new THREE.BoxGeometry(0.008, 0.008, 0.13)), darkMat, s * 0.082, 0.132, 0.028, false);
+          temple.rotation.y = s * 0.06;
+        });
+        add(head, charGeo('bridge', () => new THREE.BoxGeometry(0.028, 0.007, 0.01)), darkMat, 0, 0.132, 0.096, false);
+      }
+
+      // ---- Arms: shoulder -> upper arm -> elbow -> forearm -> hand ----
+      const makeArm = (side) => {
+        const shoulderX = (female ? 0.205 : 0.232) * side;
         const armPivot = new THREE.Group();
-        armPivot.position.set(x, 1.66, 0);
-        const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 10), shirtMat);
-        armPivot.add(shoulder);
-        const armMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.08, 0.62, 12), shirtMat);
-        armMesh.position.y = -0.31;
-        armMesh.castShadow = true;
-        armPivot.add(armMesh);
-        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), skinMat);
-        hand.position.y = -0.64;
-        armPivot.add(hand);
-        group.add(armPivot);
-        return armPivot;
+        armPivot.position.set(shoulderX, 1.465, 0);
+        armPivot.rotation.z = side * 0.09;
+        body.add(armPivot);
+        const delt = add(armPivot, charGeo('delt', () => new THREE.SphereGeometry(0.066, 12, 10)), shirtMat, 0, -0.01, 0, true);
+        delt.scale.set(0.95, 1.25, 0.95);
+        add(armPivot, charGeo('upperArm', () => new THREE.CylinderGeometry(0.06, 0.048, 0.3, 12)), shirtMat, 0, -0.16, 0, true);
+        const elbow = new THREE.Group();
+        elbow.position.set(0, -0.31, 0);
+        elbow.rotation.x = -0.18;
+        armPivot.add(elbow);
+        add(elbow, charGeo('forearm', () => new THREE.CylinderGeometry(0.047, 0.036, 0.27, 12)),
+          longSleeve ? shirtMat : skinMat, 0, -0.135, 0, true);
+        const hand = new THREE.Group();
+        hand.position.set(0, -0.29, 0);
+        elbow.add(hand);
+        const palm = add(hand, charGeo('palm', () => new THREE.BoxGeometry(0.054, 0.085, 0.027)), skinMat, 0, -0.04, 0, false);
+        palm.scale.set(1, 1, 1);
+        const fingers = add(hand, charGeo('fingers', () => new THREE.BoxGeometry(0.05, 0.048, 0.023)), skinMat, 0, -0.102, 0.002, false);
+        fingers.rotation.x = 0.12;
+        const thumb = add(hand, charGeo('thumb', () => new THREE.CylinderGeometry(0.011, 0.009, 0.055, 8)), skinMat, -side * 0.032, -0.055, 0.012, false);
+        thumb.rotation.z = side * 0.5;
+        return { armPivot, elbow, hand };
       };
-      const armL = makeArm(-0.44);
-      const armR = makeArm(0.44);
+      const armLParts = makeArm(-1);
+      const armRParts = makeArm(1);
 
+      // ---- Legs: hip -> thigh -> knee -> shin -> shoe ----
+      const bareLegs = skirt || bottomKind === 'shorts';
+      const makeLeg = (side) => {
+        const legPivot = new THREE.Group();
+        legPivot.position.set(side * (female ? 0.088 : 0.098), 0.94, 0);
+        body.add(legPivot);
+        add(legPivot, charGeo('thigh', () => new THREE.CylinderGeometry(0.082, 0.06, 0.44, 14, 1, false, Math.PI, Math.PI * 2)),
+          skirt ? skinMat : pantsMat, 0, -0.22, 0, true);
+        const knee = new THREE.Group();
+        knee.position.set(0, -0.44, 0);
+        legPivot.add(knee);
+        add(knee, charGeo('shin', () => new THREE.CylinderGeometry(0.058, 0.042, 0.42, 12, 1, false, Math.PI, Math.PI * 2)),
+          bareLegs ? skinMat : pantsLowerMat, 0, -0.21, 0, true);
+        const shoe = new THREE.Group();
+        shoe.position.set(0, -0.44, 0);
+        knee.add(shoe);
+        add(shoe, charGeo('shoeSole', () => new THREE.BoxGeometry(0.096, 0.034, 0.27)), soleMat, 0, -0.043, 0.045, false);
+        const upper = add(shoe, charGeo('shoeUpper', () => new THREE.SphereGeometry(0.072, 14, 10)), shoeMat, 0, -0.018, 0.03, true);
+        upper.scale.set(0.72, 0.64, 1.85);
+        return { legPivot, knee };
+      };
+      const legLParts = makeLeg(-1);
+      const legRParts = makeLeg(1);
+
+      // ---- Pistol in right hand ----
       if (hasGun) {
         const gunGroup = new THREE.Group();
-        const gunMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.25 });
-        const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.44), gunMat);
-        barrel.position.set(0, 0, 0.18);
-        const grip = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.16, 0.09), gunMat);
-        grip.position.set(0, -0.09, 0.04);
-        grip.rotation.x = 0.22;
-        gunGroup.add(barrel, grip);
-        gunGroup.position.set(0, -0.64, 0.06);
-        armR.add(gunGroup);
+        const slide = add(gunGroup, charGeo('gunSlide', () => new THREE.BoxGeometry(0.042, 0.055, 0.24)), darkMat, 0, 0.015, 0.1, false);
+        add(gunGroup, charGeo('gunBarrel', () => new THREE.CylinderGeometry(0.014, 0.014, 0.07, 10)), darkMat, 0, 0.02, 0.245, false)
+          .rotation.x = Math.PI / 2;
+        const grip = add(gunGroup, charGeo('gunGrip', () => new THREE.BoxGeometry(0.04, 0.13, 0.06)),
+          charMat('gunGripMat', () => new THREE.MeshStandardMaterial({ color: 0x2a2320, roughness: 0.7 })), 0, -0.06, 0.015, false);
+        grip.rotation.x = 0.18;
+        gunGroup.scale.setScalar(0.82);
+        gunGroup.rotation.x = 0.62; // barrel stays near-horizontal in aim pose
+        gunGroup.position.set(0, -0.055, 0.02);
+        armRParts.hand.add(gunGroup);
       }
 
-      return { group, legL, legR, armL, armR, head, torso };
+      // Natural size variation; gameplay collision radius unchanged.
+      const heightScale = isPlayer ? 1.0 : 0.95 + Math.random() * 0.09;
+      const buildScale = isPlayer ? 1.0 : 0.92 + Math.random() * 0.16;
+      group.scale.set(buildScale, heightScale, buildScale);
+
+      return {
+        group, body, head, torso,
+        legL: legLParts.legPivot, legR: legRParts.legPivot,
+        kneeL: legLParts.knee, kneeR: legRParts.knee,
+        armL: armLParts.armPivot, armR: armRParts.armPivot,
+        elbowL: armLParts.elbow, elbowR: armRParts.elbow
+      };
     }
 
     function buildPlayer() {
-      const res = buildHumanoid(0x0284c7, 0x1e293b, true, true);
+      const res = buildHumanoid(0x556270, 0x3a5a80, true, true);
       playerMesh = res.group;
       playerLimbs = res;
       playerMesh.position.copy(state.playerPos);
@@ -1879,7 +2147,7 @@
     }
 
     function spawnSingleNPC(isPolice, shirtColor) {
-      const res = buildHumanoid(isPolice ? 0x1d4ed8 : shirtColor, isPolice ? 0x0f172a : 0x334155, isPolice);
+      const res = buildHumanoid(isPolice ? 0x2a4a8f : shirtColor, isPolice ? 0x1c2739 : 0x334155, isPolice, false, isPolice);
       // Pick a road/sidewalk position
       const roadIdx = (Math.floor(Math.random() * 5) - 2) * BLOCK_SIZE;
       const along = (Math.random() - 0.5) * 200;
@@ -2595,12 +2863,19 @@
       playerMesh.position.copy(state.playerPos);
       playerMesh.rotation.y = state.playerYaw;
 
-      // Limb animation
-      const swing = Math.sin(state.walkPhase) * 0.65;
+      // Limb animation (hip/knee + shoulder/elbow, body bob & lean)
+      const moving = moveDir.lengthSq() > 0.01;
+      const swing = Math.sin(state.walkPhase) * (sprint ? 0.78 : 0.62);
       playerLimbs.legL.rotation.x = swing;
       playerLimbs.legR.rotation.x = -swing;
-      playerLimbs.armL.rotation.x = -swing * 0.7;
-      playerLimbs.armR.rotation.x = -Math.PI * 0.35; // aim posture
+      playerLimbs.kneeL.rotation.x = moving ? 0.12 + Math.max(0, Math.sin(state.walkPhase - 0.9)) * 0.85 : 0.04;
+      playerLimbs.kneeR.rotation.x = moving ? 0.12 + Math.max(0, Math.sin(state.walkPhase + Math.PI - 0.9)) * 0.85 : 0.04;
+      playerLimbs.armL.rotation.x = -swing * 0.72;
+      playerLimbs.elbowL.rotation.x = moving ? -0.45 - Math.max(0, -Math.sin(state.walkPhase)) * 0.45 : -0.22;
+      playerLimbs.armR.rotation.x = -Math.PI * 0.38; // aim posture
+      playerLimbs.elbowR.rotation.x = -0.14;
+      playerLimbs.body.position.y = moving && state.onGround ? Math.abs(Math.sin(state.walkPhase)) * 0.045 : 0;
+      playerLimbs.body.rotation.x = moving ? (sprint ? 0.1 : 0.05) : 0;
 
       // Nearest car prompt
       let nearCar = null, bestD = 4.6;
@@ -2846,11 +3121,23 @@
           n.limbs.torso.material.emissive.setHex(n.hitFlash > 0 ? 0xef4444 : 0x000000);
         }
 
-        const swing = Math.sin(n.walkPhase) * 0.55;
+        const swing = Math.sin(n.walkPhase) * 0.58;
+        const npcMoving = n.walkPhase !== 0;
         n.limbs.legL.rotation.x = swing;
         n.limbs.legR.rotation.x = -swing;
-        n.limbs.armL.rotation.x = -swing * 0.6;
-        n.limbs.armR.rotation.x = swing * 0.6;
+        n.limbs.kneeL.rotation.x = npcMoving ? 0.1 + Math.max(0, Math.sin(n.walkPhase - 0.9)) * 0.8 : 0.04;
+        n.limbs.kneeR.rotation.x = npcMoving ? 0.1 + Math.max(0, Math.sin(n.walkPhase + Math.PI - 0.9)) * 0.8 : 0.04;
+        n.limbs.armL.rotation.x = -swing * 0.65;
+        n.limbs.elbowL.rotation.x = npcMoving ? -0.4 - Math.max(0, -Math.sin(n.walkPhase)) * 0.4 : -0.2;
+        if (n.isPolice && state.wanted >= 1 && distToPlayer <= 14) {
+          n.limbs.armR.rotation.x = -Math.PI * 0.38; // aim at player
+          n.limbs.elbowR.rotation.x = -0.14;
+        } else {
+          n.limbs.armR.rotation.x = swing * 0.65;
+          n.limbs.elbowR.rotation.x = npcMoving ? -0.4 - Math.max(0, Math.sin(n.walkPhase)) * 0.4 : -0.2;
+        }
+        n.limbs.body.position.y = npcMoving ? Math.abs(Math.sin(n.walkPhase)) * 0.04 : 0;
+        n.limbs.body.rotation.x = npcMoving ? 0.05 : 0;
       }
     }
 
