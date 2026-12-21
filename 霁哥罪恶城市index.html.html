@@ -327,6 +327,20 @@
       height: 100%; width: 0%;
       background: linear-gradient(90deg, #f59e0b, #ec4899, #38bdf8);
     }
+
+    /* ---- Developer password gate (before intro) ---- */
+    #dev-gate { position:fixed; inset:0; z-index:101; background:radial-gradient(120% 120% at 50% 0%, #1b0636 0%, #070312 55%, #000 100%); display:flex; align-items:center; justify-content:center; padding:20px; box-sizing:border-box; transition:opacity .35s ease; }
+    #dev-gate-card { width:min(92vw,380px); text-align:center; color:#fff; background:rgba(10,8,28,.72); border:1px solid rgba(255,255,255,.22); border-radius:20px; padding:28px 22px 24px; box-shadow:0 18px 60px rgba(0,0,0,.55); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); box-sizing:border-box; }
+    #dev-gate-title { font-size:22px; font-weight:900; letter-spacing:2px; margin:0 0 8px; }
+    #dev-gate-sub { font-size:14px; line-height:1.6; color:rgba(255,255,255,.82); margin:0 0 18px; }
+    #dev-gate-input { width:100%; box-sizing:border-box; text-align:center; font-size:22px; letter-spacing:8px; padding:13px 12px; border-radius:12px; border:1px solid rgba(255,255,255,.35); background:rgba(0,0,0,.45); color:#fff; outline:none; }
+    #dev-gate-input:focus { border-color:#ec4899; box-shadow:0 0 0 3px rgba(236,72,153,.25); }
+    #dev-gate-btn { width:100%; margin-top:14px; padding:13px; border:none; border-radius:12px; cursor:pointer; color:#fff; font-size:16px; font-weight:900; letter-spacing:3px; background:linear-gradient(120deg,#f59e0b,#ec4899); }
+    #dev-gate-btn:active { transform:scale(.98); }
+    #dev-gate-err { min-height:20px; margin-top:10px; font-size:13px; color:#fda4af; font-weight:700; }
+    .dev-gate-shake { animation:devGateShake .35s ease; }
+    @keyframes devGateShake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-7px)} 75%{transform:translateX(7px)} }
+
     .medkit-use-btn {
       width: 100%; margin-top: 5px; padding: 4px 8px; border-radius: 6px;
       border: 1px solid rgba(74, 222, 128, 0.4); background: rgba(34, 197, 94, 0.16);
@@ -530,9 +544,20 @@
     </div>
   </div>
 
+  <!-- Developer password gate: shown before the intro promo -->
+  <div id="dev-gate">
+    <div id="dev-gate-card">
+      <div id="dev-gate-title">🔧 开发者测试状态</div>
+      <p id="dev-gate-sub">游戏进入开发者状态<br>仅开发者输入密码后可以进入<br>普通玩家暂不可进入</p>
+      <input id="dev-gate-input" type="password" inputmode="numeric" autocomplete="off" placeholder="请输入开发者密码" maxlength="12">
+      <button id="dev-gate-btn" type="button">进入游戏</button>
+      <div id="dev-gate-err"></div>
+    </div>
+  </div>
+
   <!-- Intro Promo Video (plays on page open, skippable) -->
   <div id="intro-overlay">
-    <video id="intro-video" muted playsinline autoplay preload="auto"></video>
+    <video id="intro-video" muted playsinline preload="auto"></video>
     <button id="intro-sound" class="intro-btn" type="button">🔊 开启声音</button>
     <button id="intro-skip" class="intro-btn" type="button">跳过 ⏭</button>
     <button id="intro-play" type="button">▶ 播放宣传片</button>
@@ -587,7 +612,7 @@ y+5jCmo7zzQXPc28QrP11EZA27dn03r23oQiM1sekPrzsVPz14GbUOTgcRIwtEEWfQyPKCv6GGZgJUO/
       var soundBtn = document.getElementById('intro-sound');
       var playBtn = document.getElementById('intro-play');
       var bar = document.getElementById('intro-progress-bar');
-      var done = false, blobUrl = null, safetyTimer = null;
+      var done = false, blobUrl = null, safetyTimer = null, unlocked = false;
       function revealCover() {
         // Queried lazily: this script runs before #start-modal is parsed.
         var cover = document.getElementById('start-modal');
@@ -614,7 +639,7 @@ y+5jCmo7zzQXPc28QrP11EZA27dn03r23oQiM1sekPrzsVPz14GbUOTgcRIwtEEWfQyPKCv6GGZgJUO/
       video.addEventListener('ended', finishIntro);
       video.addEventListener('error', function () { playBtn.style.display = 'block'; });
       document.addEventListener('keydown', function (e) {
-        if (done) return;
+        if (done || !unlocked) return;
         if (e.code === 'Escape' || e.code === 'Space') { e.preventDefault(); finishIntro(); }
       });
       soundBtn.addEventListener('click', function () {
@@ -633,7 +658,12 @@ y+5jCmo7zzQXPc28QrP11EZA27dn03r23oQiM1sekPrzsVPz14GbUOTgcRIwtEEWfQyPKCv6GGZgJUO/
         bar.style.width = Math.min(100, (video.currentTime / video.duration) * 100) + '%';
       }, 200);
       // Decode the embedded promo into a Blob URL, then autoplay muted.
-      setTimeout(function () {
+      // Only runs after the developer password gate is unlocked.
+      function startPromo() {
+        if (unlocked) return;
+        unlocked = true;
+        var gate = document.getElementById('dev-gate');
+        if (gate) { gate.style.opacity = '0'; gate.style.pointerEvents = 'none'; setTimeout(function(){ gate.style.display='none'; }, 380); }
         try {
           var b64 = document.getElementById('intro-video-data').textContent.replace(/\s+/g, '');
           var bin = atob(b64);
@@ -647,7 +677,25 @@ y+5jCmo7zzQXPc28QrP11EZA27dn03r23oQiM1sekPrzsVPz14GbUOTgcRIwtEEWfQyPKCv6GGZgJUO/
         } catch (e) {
           playBtn.style.display = 'block';
         }
-      }, 0);
+      }
+      // Developer password gate
+      (function () {
+        var input = document.getElementById('dev-gate-input');
+        var btn = document.getElementById('dev-gate-btn');
+        var err = document.getElementById('dev-gate-err');
+        var card = document.getElementById('dev-gate-card');
+        function tryUnlock() {
+          if (input.value.trim() === '1989') { err.textContent = ''; startPromo(); }
+          else {
+            err.textContent = '密码不正确，普通玩家暂不可进入';
+            card.classList.remove('dev-gate-shake'); void card.offsetWidth; card.classList.add('dev-gate-shake');
+            input.value = ''; input.focus();
+          }
+        }
+        btn.addEventListener('click', tryUnlock);
+        input.addEventListener('keydown', function (e) { if (e.key === 'Enter') tryUnlock(); });
+        setTimeout(function(){ try{ input.focus(); }catch(e){} }, 300);
+      })();
       window.__introFinish = finishIntro;
     })();
   </script>
