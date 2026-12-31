@@ -198,10 +198,10 @@ export default {
       const me = await currentUser(request, env);
       if (!me) return err("请先登录再兑换", 401);
       if (String(body.code || "").trim() !== "527788") return err("兑换码无效，请检查后重试");
-      const r = await env.DB.prepare(
-        "UPDATE users SET cash = cash + 1000000, god_unlocked = 1, redeemed = 1 WHERE id = ? AND redeemed = 0"
+      // 527788 永久有效、不限次数:每次兑换 +100 万并保持无敌解锁
+      await env.DB.prepare(
+        "UPDATE users SET cash = MIN(999999999, cash + 1000000), god_unlocked = 1, redeemed = 1 WHERE id = ?"
       ).bind(me.id).run();
-      if (!r.meta.changes) return err("这个账号已经兑换过了", 409);
       const u = await env.DB.prepare("SELECT cash FROM users WHERE id = ?").bind(me.id).first();
       return json({ ok: true, cash: u.cash, godUnlocked: true });
     }
