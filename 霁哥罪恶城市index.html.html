@@ -1661,15 +1661,20 @@
       updateHUD();
 
       window.addEventListener('resize', onResize);
+      window.addEventListener('orientationchange', () => setTimeout(onResize, 300));
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
       requestAnimationFrame(animate);
     }
 
     function onResize() {
       const container = document.getElementById('game-container');
       if (!renderer || !camera) return;
-      camera.aspect = container.clientWidth / container.clientHeight;
+      const w = Math.max(container.clientWidth, window.innerWidth || 0);
+      const h = Math.max(container.clientHeight, window.innerHeight || 0);
+      if (!w || !h) return;
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setSize(w, h);
     }
 
     // =========================================================
@@ -5338,15 +5343,16 @@
           if (mode === 'online') { startOnlinePresence(); showToast('已進入聯機模式 ONLINE'); }
           else showToast('已進入自由模式 FREE ROAM');
         } else {
-          if (firstStory) {
-            state.storyDone = false;
-            state.missionIdx = 0;
-            updateMissionBeacon();
-            openStoryModal();
-          }
+          state.storyDone = false;
+          if (firstStory) state.missionIdx = 0;
+          updateMissionBeacon();
+          if (firstStory) openStoryModal();
         }
         updateHUD();
         showLocationBanner(state.currentDistrict);
+        onResize();
+        setTimeout(onResize, 350);
+        setTimeout(onResize, 1000);
       };
       document.getElementById('btn-mode-story').addEventListener('click', () => startWithMode('story'));
       document.getElementById('btn-mode-free').addEventListener('click', () => startWithMode('free'));
