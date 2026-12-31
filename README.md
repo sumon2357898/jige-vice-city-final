@@ -51,3 +51,10 @@ https://sumon2357898.github.io/jige-vice-city-final/
 
 ---
 原版仓库：https://github.com/sumon2357898/jige-vice-city-3d（玩法代码来源，未作修改）
+
+## 2026-12-31 更新:账号 + 联机
+- 去掉开发者密码门和开头宣传视频,打开直接进主菜单(文件 4MB → 约 330KB)
+- 主菜单三模式:剧情 / 自由(游客可玩)/ 联机(需注册登录)
+- 账号系统:用户名+密码,加盐哈希存 Cloudflare D1(jige-vice-city,绑定名 DB),后端 _worker.js + _routes.json(/api/*)
+- 联机 v1:同一城市自由漫游,500ms 轮询同步位置/朝向,远程玩家模型+头顶名字,在线人数显示;战斗与车辆同步未做
+- 线上:https://jige-vice-city-final.pages.dev/(Cloudflare 从本仓库自动部署)
