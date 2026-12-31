@@ -558,6 +558,7 @@
         <div class="menu-panel blue" id="account-panel">
           <h2>查看账号</h2>
           <div class="menu-account-name">👤 <span id="account-name"></span></div>
+          <div style="font-size:14px; color:#86efac; font-weight:800; margin-bottom:10px;">💵 现金 $<span id="account-cash">500</span><span id="account-god" style="color:#fde68a; font-size:12px; margin-left:8px;"></span></div>
           <div class="home-redeem-box">
             <div style="font-size:11px; color:#fde68a; font-weight:700; margin-bottom:6px;">🎁 兑换码 / REDEEM CODE</div>
             <div class="home-redeem-row">
@@ -581,6 +582,15 @@
           </div>
           <button id="btn-account-logout" class="account-btn ghost" type="button">退出登录</button>
           <button class="menu-close" id="btn-account-close" type="button">关闭</button>
+        </div>
+      </div>
+
+      <div class="menu-panel-wrap" id="god-panel-wrap">
+        <div class="menu-panel" id="god-panel">
+          <h2>⭐ 人物无敌</h2>
+          <div style="font-size:15px; line-height:1.6; margin-bottom:16px;">本局是否使用人物无敌？</div>
+          <button class="menu-submit" id="btn-god-yes" type="button">是，使用无敌</button>
+          <button class="menu-switch" id="btn-god-no" type="button">否，正常血量</button>
         </div>
       </div>
     </div>
@@ -5225,9 +5235,52 @@
         document.getElementById('screen-auth').hidden = name !== 'auth';
         document.getElementById('screen-modes').hidden = name !== 'modes';
       }
+      // ---- 现金服务器存档:登录加载,变化防抖增量同步 ----
+      let lastSyncedCash = null;
+      let cashSyncBusy = false;
+      function applyAccountCash() {
+        if (!accountUser) return;
+        if (typeof accountUser.cash === 'number') {
+          state.cash = accountUser.cash;
+          lastSyncedCash = accountUser.cash;
+        }
+        const cashEl = document.getElementById('account-cash');
+        if (cashEl) cashEl.textContent = state.cash.toLocaleString();
+        const godEl = document.getElementById('account-god');
+        if (godEl) godEl.textContent = accountUser.godUnlocked ? '⭐ 无敌已解锁' : '';
+        updateHUD();
+      }
+      async function syncCash() {
+        if (!accountUser || lastSyncedCash === null || cashSyncBusy) return;
+        const delta = state.cash - lastSyncedCash;
+        if (!delta) return;
+        cashSyncBusy = true;
+        try {
+          const r = await fetch('/api/cash', {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ delta })
+          });
+          const data = await r.json().catch(() => ({}));
+          if (r.ok && typeof data.cash === 'number') {
+            // 同步期间本地又变了的部分保留为待同步差额
+            lastSyncedCash = data.cash;
+            if (accountUser) accountUser.cash = data.cash;
+          }
+        } catch (e) { /* 网络失败下轮重试 */ }
+        cashSyncBusy = false;
+      }
+      setInterval(syncCash, 2000);
+      window.addEventListener('beforeunload', () => {
+        if (!accountUser || lastSyncedCash === null) return;
+        const delta = state.cash - lastSyncedCash;
+        if (delta && navigator.sendBeacon) {
+          navigator.sendBeacon('/api/cash', new Blob([JSON.stringify({ delta })], { type: 'application/json' }));
+        }
+      });
       function renderAccount() {
         if (accountUser) {
           document.getElementById('account-name').textContent = accountUser.username;
+          applyAccountCash();
           showMenuScreen('modes');
         } else {
           showMenuScreen('auth');
@@ -5274,14 +5327,20 @@
       document.getElementById('btn-auth-close').addEventListener('click', closeAuthPanel);
       document.getElementById('auth-panel-wrap').addEventListener('click', (e) => { if (e.target.id === 'auth-panel-wrap') closeAuthPanel(); });
       document.getElementById('hot-view-account').addEventListener('click', () => {
-        if (accountUser) document.getElementById('account-name').textContent = accountUser.username;
+        if (accountUser) {
+          document.getElementById('account-name').textContent = accountUser.username;
+          document.getElementById('account-cash').textContent = state.cash.toLocaleString();
+          document.getElementById('account-god').textContent = accountUser.godUnlocked ? '⭐ 无敌已解锁' : '';
+        }
         document.getElementById('account-panel-wrap').classList.add('open');
       });
       document.getElementById('btn-account-close').addEventListener('click', () => document.getElementById('account-panel-wrap').classList.remove('open'));
       document.getElementById('account-panel-wrap').addEventListener('click', (e) => { if (e.target.id === 'account-panel-wrap') e.currentTarget.classList.remove('open'); });
       document.getElementById('hot-back').addEventListener('click', () => showMenuScreen('auth'));
       document.getElementById('btn-account-logout').addEventListener('click', async () => {
+        await syncCash();
         try { await fetch('/api/logout', { method: 'POST' }); } catch (e) {}
+        lastSyncedCash = null;
         accountUser = null;
         document.getElementById('account-panel-wrap').classList.remove('open');
         renderAccount();
@@ -5523,6 +5582,29 @@
         presenceTimer = setInterval(presenceTick, 350);
       }
 
+      let pendingGodMode = null;
+      const askGodThenStart = (mode) => {
+        if (accountUser && accountUser.godUnlocked) {
+          pendingGodMode = mode;
+          document.getElementById('god-panel-wrap').classList.add('open');
+        } else {
+          state.godMode = false;
+          startWithMode(mode);
+        }
+      };
+      document.getElementById('btn-god-yes').addEventListener('click', () => {
+        document.getElementById('god-panel-wrap').classList.remove('open');
+        state.godMode = true;
+        state.hp = state.maxHp;
+        if (pendingGodMode) startWithMode(pendingGodMode);
+        pendingGodMode = null;
+      });
+      document.getElementById('btn-god-no').addEventListener('click', () => {
+        document.getElementById('god-panel-wrap').classList.remove('open');
+        state.godMode = false;
+        if (pendingGodMode) startWithMode(pendingGodMode);
+        pendingGodMode = null;
+      });
       const startWithMode = (mode) => {
         if (mode === 'online' && !accountUser) {
           showMenuScreen('auth');
@@ -5558,9 +5640,9 @@
         setTimeout(onResize, 350);
         setTimeout(onResize, 1000);
       };
-      document.getElementById('btn-mode-story').addEventListener('click', () => startWithMode('story'));
-      document.getElementById('btn-mode-free').addEventListener('click', () => startWithMode('free'));
-      document.getElementById('btn-mode-online').addEventListener('click', () => startWithMode('online'));
+      document.getElementById('btn-mode-story').addEventListener('click', () => askGodThenStart('story'));
+      document.getElementById('btn-mode-free').addEventListener('click', () => askGodThenStart('free'));
+      document.getElementById('btn-mode-online').addEventListener('click', () => askGodThenStart('online'));
       document.getElementById('btn-toggle-controls').addEventListener('click', () => {
         const g = document.getElementById('cover-controls-grid');
         g.style.display = g.style.display === 'none' ? 'grid' : 'none';
@@ -5617,24 +5699,41 @@
       // Home Screen Redeem Code Handlers
       const homeRedeemInput = document.getElementById('home-redeem-input');
       const homeRedeemMsg = document.getElementById('home-redeem-msg');
-      const submitHomeRedeem = () => {
+      const submitHomeRedeem = async () => {
         AudioSys.init();
         const code = homeRedeemInput.value.trim();
-        if (code === '霁哥牛逼' || code === '霽哥牛逼') {
-          state.cash += 10000;
-          state.godMode = true;
-          state.hp = state.maxHp;
+        if (!code) return;
+        if (!accountUser) {
+          homeRedeemMsg.style.color = '#f87171';
+          homeRedeemMsg.textContent = '请先登录再兑换';
+          return;
+        }
+        try {
+          const r = await fetch('/api/redeem', {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ code })
+          });
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok) {
+            homeRedeemMsg.style.color = '#f87171';
+            homeRedeemMsg.textContent = data.error || '兑换失败，稍后再试';
+            return;
+          }
+          accountUser.cash = data.cash;
+          accountUser.godUnlocked = true;
+          state.cash = data.cash;
+          lastSyncedCash = data.cash;
           AudioSys.playPickup();
           updateHUD();
+          document.getElementById('account-cash').textContent = state.cash.toLocaleString();
+          document.getElementById('account-god').textContent = '⭐ 无敌已解锁';
           homeRedeemInput.value = '';
           homeRedeemInput.blur();
-          window.scrollTo(0, 0);
-          onResize();
           homeRedeemMsg.style.color = '#4ade80';
-          homeRedeemMsg.textContent = '✅ 兌換成功！已獲得 $10,000 並解鎖人物無敵模式！';
-        } else {
+          homeRedeemMsg.textContent = '✅ 兑换成功！现金 +$1,000,000，人物无敌已解锁（每局开始前可选择是否使用）';
+        } catch (e) {
           homeRedeemMsg.style.color = '#f87171';
-          homeRedeemMsg.textContent = '兌換碼無效，請檢查後重試';
+          homeRedeemMsg.textContent = '网络连不上兑换服务，请检查网络后再试';
         }
       };
       document.getElementById('btn-home-redeem').addEventListener('click', submitHomeRedeem);

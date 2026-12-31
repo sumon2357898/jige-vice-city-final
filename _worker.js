@@ -47,6 +47,10 @@ async function ensureSchema(env) {
   for (const col of ["hp REAL NOT NULL DEFAULT 100", "car_type TEXT", "car_color INTEGER", "car_yaw REAL"]) {
     try { await env.DB.prepare(`ALTER TABLE presence ADD COLUMN ${col}`).run(); } catch {}
   }
+  // 现金服务器存档 + 兑换码 527788(无敌解锁,每账号一次)
+  for (const col of ["cash INTEGER NOT NULL DEFAULT 500", "god_unlocked INTEGER NOT NULL DEFAULT 0", "redeemed INTEGER NOT NULL DEFAULT 0"]) {
+    try { await env.DB.prepare(`ALTER TABLE users ADD COLUMN ${col}`).run(); } catch {}
+  }
   schemaReady = true;
 }
 
@@ -87,10 +91,10 @@ async function currentUser(request, env) {
   const token = readCookie(request, COOKIE);
   if (!token) return null;
   const row = await env.DB.prepare(
-    "SELECT u.id, u.username, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?"
+    "SELECT u.id, u.username, u.cash, u.god_unlocked, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?"
   ).bind(token).first();
   if (!row || row.expires_at < Date.now()) return null;
-  return { id: row.id, username: row.username };
+  return { id: row.id, username: row.username, cash: row.cash, godUnlocked: !!row.god_unlocked };
 }
 
 async function startSession(env, userId) {
@@ -159,20 +163,20 @@ export default {
         return err("这个用户名已被注册，换一个或直接登录", 409);
       }
       const token = await startSession(env, r.meta.last_row_id);
-      return json({ ok: true, user: { id: r.meta.last_row_id, username } }, 200,
+      return json({ ok: true, user: { id: r.meta.last_row_id, username, cash: 500, godUnlocked: false } }, 200,
         { "set-cookie": sessionCookie(token) });
     }
 
     if (path === "/api/login" && method === "POST") {
       const username = String(body.username || "").trim();
       const password = String(body.password || "");
-      const u = await env.DB.prepare("SELECT id, username, pass_hash, salt FROM users WHERE username = ?")
+      const u = await env.DB.prepare("SELECT id, username, pass_hash, salt, cash, god_unlocked FROM users WHERE username = ?")
         .bind(username).first();
       if (!u || (await sha256Hex(u.salt + ":" + password)) !== u.pass_hash) {
         return err("用户名或密码不对", 401);
       }
       const token = await startSession(env, u.id);
-      return json({ ok: true, user: { id: u.id, username: u.username } }, 200,
+      return json({ ok: true, user: { id: u.id, username: u.username, cash: u.cash, godUnlocked: !!u.god_unlocked } }, 200,
         { "set-cookie": sessionCookie(token) });
     }
 
@@ -188,6 +192,30 @@ export default {
     if (path === "/api/me" && method === "GET") {
       const me = await currentUser(request, env);
       return json({ user: me });
+    }
+
+    if (path === "/api/redeem" && method === "POST") {
+      const me = await currentUser(request, env);
+      if (!me) return err("请先登录再兑换", 401);
+      if (String(body.code || "").trim() !== "527788") return err("兑换码无效，请检查后重试");
+      const r = await env.DB.prepare(
+        "UPDATE users SET cash = cash + 1000000, god_unlocked = 1, redeemed = 1 WHERE id = ? AND redeemed = 0"
+      ).bind(me.id).run();
+      if (!r.meta.changes) return err("这个账号已经兑换过了", 409);
+      const u = await env.DB.prepare("SELECT cash FROM users WHERE id = ?").bind(me.id).first();
+      return json({ ok: true, cash: u.cash, godUnlocked: true });
+    }
+
+    if (path === "/api/cash" && method === "POST") {
+      const me = await currentUser(request, env);
+      if (!me) return err("请先登录", 401);
+      const delta = Math.round(clamp(body.delta, -50000, 50000));
+      if (!delta) return json({ ok: true, cash: me.cash });
+      await env.DB.prepare(
+        "UPDATE users SET cash = MIN(999999999, MAX(0, cash + ?)) WHERE id = ?"
+      ).bind(delta, me.id).run();
+      const u = await env.DB.prepare("SELECT cash FROM users WHERE id = ?").bind(me.id).first();
+      return json({ ok: true, cash: u.cash });
     }
 
     if (path === "/api/presence" && method === "POST") {
