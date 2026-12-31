@@ -403,6 +403,11 @@
     .pause-box ul { list-style:none; } .pause-box li { display:flex; justify-content:space-between; gap:16px; border-bottom:1px solid rgba(255,255,255,.08); padding:4px 0; }
     .pause-action { width:100%; margin-top:10px; padding:11px 14px; border:none; border-radius:3px; background:#e8ebee; color:#111; font-size:14px; font-weight:900; cursor:pointer; text-align:left; }
     .pause-action.secondary { background:rgba(255,255,255,.12); color:#fff; }
+    .pause-actions-row { display:flex; gap:10px; margin-bottom:14px; }
+    .pause-actions-row .pause-action { flex:1; margin-top:0; text-align:center; padding:13px 10px; font-size:15px; border-radius:10px; }
+    #btn-unstuck { background:linear-gradient(120deg,#ec4899,#a21caf); color:#fff; box-shadow:0 4px 16px rgba(236,72,153,.45); }
+    #btn-back-menu { background:linear-gradient(120deg,#0284c7,#2563eb); color:#fff; box-shadow:0 4px 16px rgba(2,132,199,.45); }
+    .pause-actions-row .pause-action:active { transform:scale(.97); }
     @media (max-width:640px) {
       #status-panel { width:150px; top:8px; right:8px; padding-right:6px; } #wanted-stars { font-size:15px; letter-spacing:3px; }
       #ammo-display { font-size:24px; } #cash-display { font-size:19px; } #clock-display { font-size:12px; }
@@ -602,6 +607,10 @@
       <div class="pause-head">
         <div><div class="pause-title">霽哥罪惡城市</div><div class="pause-sub">LIBERTY-STYLE PAUSE MENU</div></div>
         <button id="btn-close-map" class="primary-btn">返回遊戲</button>
+      </div>
+      <div class="pause-actions-row">
+        <button id="btn-unstuck" class="pause-action" type="button">🆘 脱离卡死（回出生点）</button>
+        <button id="btn-back-menu" class="pause-action" type="button">退回主菜单</button>
       </div>
       <div class="pause-tabs" role="tablist">
         <button class="pause-tab active" data-tab="map">MAP 地圖</button>
@@ -5640,6 +5649,84 @@
         setTimeout(onResize, 350);
         setTimeout(onResize, 1000);
       };
+      // ---- 脱离卡死:回出生点脱困(不回血、不清通缉,不是复活) ----
+      const unstuckToSpawn = () => {
+        if (!state.started || state.wasted) return;
+        if (state.inCar) { state.inCar.speed = 0; exitCar(); }
+        state.playerPos.set(27, 0, 27);
+        state.playerVelY = 0;
+        state.onGround = true;
+        state.playerYaw = 0;
+        state.camYaw = 0;
+        state.camPitch = 0.22;
+        state.keys = {};
+        state.joyVec.x = 0; state.joyVec.y = 0;
+        state.touchFiring = false;
+        state.mouseDown = false;
+        playerMesh.position.copy(state.playerPos);
+        playerMesh.rotation.set(0, 0, 0);
+        playerMesh.visible = true;
+        togglePauseMenu(false);
+        updateHUD();
+        showLocationBanner('維多利亞中央公園');
+        showToast('🆘 已脱离卡死，回到出生点');
+        if (state.gameMode === 'online') presenceTick();
+      };
+      document.getElementById('btn-unstuck').addEventListener('click', unstuckToSpawn);
+
+      // ---- 退回主菜单:同步现金、联机下线、重置本局状态,账号保持登录 ----
+      let leavingToMenu = false;
+      const backToMainMenu = async () => {
+        if (leavingToMenu) return;
+        leavingToMenu = true;
+        try {
+          await syncCash();
+          if (state.gameMode === 'online') {
+            if (presenceTimer) { clearInterval(presenceTimer); presenceTimer = null; }
+            onlineEventQueue.length = 0;
+            try { await fetch('/api/leave', { method: 'POST' }); } catch (e) {}
+            for (const rp of remotePlayers.values()) {
+              scene.remove(rp.group);
+              scene.remove(rp.label.sprite);
+              if (rp.carGroup) scene.remove(rp.carGroup);
+            }
+            remotePlayers.clear();
+            const badge = document.getElementById('online-badge');
+            if (badge) badge.style.display = 'none';
+          }
+          if (state.inCar) { state.inCar.speed = 0; exitCar(); }
+          // 重置本局状态;任务进度交给现有 startWithMode 逻辑(不重置 missionIdx)
+          state.hp = state.maxHp;
+          state.wanted = 0;
+          state.wantedTimer = 0;
+          state.godMode = false;
+          state.wasted = false;
+          state.playerPos.set(27, 0, 27);
+          state.playerVelY = 0;
+          state.onGround = true;
+          state.playerYaw = 0;
+          state.camYaw = 0;
+          state.camPitch = 0.22;
+          state.keys = {};
+          state.joyVec.x = 0; state.joyVec.y = 0;
+          state.touchFiring = false;
+          state.mouseDown = false;
+          playerMesh.position.copy(state.playerPos);
+          playerMesh.rotation.set(0, 0, 0);
+          playerMesh.visible = true;
+          state.pauseOpen = false;
+          state.mapOpen = false;
+          document.getElementById('fullmap-modal').style.display = 'none';
+          state.paused = true;
+          showMenuScreen('modes');
+          document.getElementById('start-modal').style.display = 'flex';
+          updateHUD();
+          showToast('已退回主菜单');
+        } finally {
+          leavingToMenu = false;
+        }
+      };
+      document.getElementById('btn-back-menu').addEventListener('click', backToMainMenu);
       document.getElementById('btn-mode-story').addEventListener('click', () => askGodThenStart('story'));
       document.getElementById('btn-mode-free').addEventListener('click', () => askGodThenStart('free'));
       document.getElementById('btn-mode-online').addEventListener('click', () => askGodThenStart('online'));

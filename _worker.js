@@ -218,6 +218,14 @@ export default {
       return json({ ok: true, cash: u.cash });
     }
 
+    if (path === "/api/leave" && method === "POST") {
+      // 退回主菜单:只下线 presence,账号 session 保持登录
+      const me = await currentUser(request, env);
+      if (!me) return err("请先登录", 401);
+      await env.DB.prepare("DELETE FROM presence WHERE user_id = ?").bind(me.id).run();
+      return json({ ok: true });
+    }
+
     if (path === "/api/presence" && method === "POST") {
       const me = await currentUser(request, env);
       if (!me) return err("请先登录再联机", 401);
