@@ -1669,8 +1669,8 @@
     function onResize() {
       const container = document.getElementById('game-container');
       if (!renderer || !camera) return;
-      const w = Math.max(container.clientWidth, window.innerWidth || 0);
-      const h = Math.max(container.clientHeight, window.innerHeight || 0);
+      const w = container.clientWidth || window.innerWidth;
+      const h = container.clientHeight || window.innerHeight;
       if (!w || !h) return;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
@@ -4120,7 +4120,7 @@
         updatePlayer(dt);
         updateCars(dt, now);
         updateNPCs(dt);
-        updateRemotePlayers(dt);
+        if (window.updateRemotePlayers) window.updateRemotePlayers(dt);
         updateEffects(dt);
         updateGrenades(dt);
         updateWanted(dt);
@@ -5292,6 +5292,7 @@
           rp.group.visible = !rp.inCar;
         }
       }
+      window.updateRemotePlayers = updateRemotePlayers;
       async function presenceTick() {
         if (state.gameMode !== 'online' || !accountUser) return;
         try {
