@@ -265,6 +265,7 @@
     .account-btn:active { transform: scale(.97); }
     #account-msg { min-height: 18px; margin-top: 7px; font-size: 12px; color: #fda4af; font-weight: 700; }
     #account-logged { display: none; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 800; }
+    #hurt-flash { position: fixed; inset: 0; z-index: 55; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(220,38,38,0) 40%, rgba(220,38,38,.55) 100%); transition: opacity .45s ease-out; }
     #online-badge { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 60; display: none; padding: 6px 14px; border-radius: 999px; background: rgba(2,32,24,.72); border: 1px solid rgba(74,222,128,.65); color: #bbf7d0; font-size: 13px; font-weight: 800; pointer-events: none; }
     .home-redeem-box {
       background: rgba(10, 12, 26, 0.55); border: 1px solid rgba(255,255,255,0.18);
@@ -496,6 +497,7 @@
   </div>
 
 
+  <div id="hurt-flash"></div>
   <div id="online-badge">🟢 聯機中 · 在線 1 人</div>
 
   <!-- Start / Cover Screen Modal -->
@@ -1419,6 +1421,13 @@
       return { x: (d.bx + 0.5) * BLOCK_SIZE, z: (d.bz + 0.5) * BLOCK_SIZE };
     }
 
+    // 任务目标点:用关卡显式坐标(临街路面,可达且光柱可见);
+    // 旧版用街区中心,中心在建筑体内,标点/光柱/触发对不上。
+    function getMissionTarget(m) {
+      if (m && m.target) return m.target;
+      return getDistrictCenter(m ? m.targetDistrict : '');
+    }
+
     function getDistrictAt(x, z) {
       const bx = THREE.MathUtils.clamp(Math.floor(x / BLOCK_SIZE), -2, 1);
       const bz = THREE.MathUtils.clamp(Math.floor(z / BLOCK_SIZE), -2, 1);
@@ -1434,6 +1443,7 @@
         objective: '步行前往【士林夜市美食街】金色光柱處',
         type: 'goto',
         targetDistrict: '士林夜市美食街',
+        target: { x: -4, z: 27 },
         reward: 1200
       },
       {
@@ -1443,6 +1453,7 @@
         objective: '駕駛任意車輛前往【旺角霓虹街】金色光柱處',
         type: 'goto_car',
         targetDistrict: '旺角霓虹街',
+        target: { x: -4, z: -81 },
         reward: 2000
       },
       {
@@ -1462,6 +1473,7 @@
         objective: '躲避警方追捕並前往【蘭桂坊微醺巷】金色光柱',
         type: 'goto',
         targetDistrict: '蘭桂坊微醺巷',
+        target: { x: -4, z: 81 },
         reward: 6000
       },
       {
@@ -1471,6 +1483,7 @@
         objective: '前往【信義財經中心】完成主線登頂',
         type: 'goto',
         targetDistrict: '信義財經中心',
+        target: { x: 58, z: -81 },
         reward: 20000
       }
     ];
@@ -3352,6 +3365,7 @@
       const raycaster = new THREE.Raycaster();
       const npcMeshes = npcs.filter(n => !n.dead).map(n => n.mesh);
       const carMeshes = cars.filter(c => !c.dead).map(c => c.mesh);
+      const shotPellets = []; // 联机同步用:{dir, origin, maxDist, end}
 
       for (let p = 0; p < wep.pellets; p++) {
         const dir = camDir.clone();
@@ -3404,6 +3418,7 @@
         }
 
         spawnTracer(gunWorldPos.clone(), hitPoint);
+        shotPellets.push({ dir: dir.clone(), maxDist: hitDist, end: hitPoint.clone() });
 
         if (hitNpc) {
           damageNPC(hitNpc, wep.damage, dir);
@@ -3420,6 +3435,10 @@
       }
 
       if (state.ammo[state.currentWep] === 0) startReload();
+      // 联机:把这一枪交给在线层做远程命中判定 + 广播弹道(钩子在 setupEvents 里注册)
+      if (state.gameMode === 'online' && window.onlineFireHook) {
+        try { window.onlineFireHook({ gunPos: gunWorldPos, origin, pellets: shotPellets, damage: wep.damage, wep: state.currentWep }); } catch (e) {}
+      }
     }
 
     function startReload() {
@@ -3578,7 +3597,7 @@
         gpsRoute = [];
         return;
       }
-      const targetPt = getDistrictCenter(m.targetDistrict);
+      const targetPt = getMissionTarget(m);
       gpsRoute = computeGPSRoute(state.playerPos, targetPt);
 
       // Place blue long arrows along the road segments of gpsRoute
@@ -3731,7 +3750,7 @@
         return;
       }
       const m = STORY_MISSIONS[state.missionIdx];
-      const pt = getDistrictCenter(m.targetDistrict);
+      const pt = getMissionTarget(m);
       missionBeacon.position.set(pt.x, 14, pt.z);
       missionBeacon.visible = m.type !== 'kills';
       refreshGPSNavigation();
@@ -4157,7 +4176,7 @@
           if (!state.storyDone) {
             const m = STORY_MISSIONS[state.missionIdx];
             if (m.type !== 'kills') {
-              const pt = getDistrictCenter(m.targetDistrict);
+              const pt = getMissionTarget(m);
               const dist = Math.round(Math.hypot(state.playerPos.x - pt.x, state.playerPos.z - pt.z));
               document.getElementById('mission-obj').textContent = `${m.objective}（距離 ${dist}m）`;
             }
@@ -4171,8 +4190,8 @@
         if (!state.storyDone) {
           const m = STORY_MISSIONS[state.missionIdx];
           if (m.type === 'goto' || (m.type === 'goto_car' && state.inCar)) {
-            const pt = getDistrictCenter(m.targetDistrict);
-            if (Math.hypot(state.playerPos.x - pt.x, state.playerPos.z - pt.z) < 14) {
+            const pt = getMissionTarget(m);
+            if (Math.hypot(state.playerPos.x - pt.x, state.playerPos.z - pt.z) < (m.type === 'goto_car' ? 9 : 7)) {
               advanceMission();
             }
           }
@@ -4461,8 +4480,9 @@
             const nx = dx / dist, nz = dz / dist;
             n.mesh.position.x = c.mesh.position.x + nx * (c.npcDist + 0.05);
             n.mesh.position.z = c.mesh.position.z + nz * (c.npcDist + 0.05);
-            if (Math.abs(c.speed) > 4.5) {
-              damageNPC(n, Math.abs(c.speed) * 10, new THREE.Vector3(nx, 0, nz));
+            if (c.type !== 'bicycle' && Math.abs(c.speed) >= 3.5) {
+              // 直接撞死,不再推着走
+              damageNPC(n, 999, new THREE.Vector3(nx, 0, nz));
               c.speed *= 0.85;
               AudioSys.playCrash();
             }
@@ -4478,8 +4498,9 @@
             const nx = dx / dist, nz = dz / dist;
             state.playerPos.x = c.mesh.position.x + nx * (c.radius + 0.35);
             state.playerPos.z = c.mesh.position.z + nz * (c.radius + 0.35);
-            if (Math.abs(c.speed) > 6) {
-              takeDamage(12, '被行驶中的车辆撞伤');
+            if (c.type !== 'bicycle' && Math.abs(c.speed) >= 3.5) {
+              // 直接撞死(警车追人时近距离速度为 5,旧阈值 6 永远触发不了,只会推着走)
+              takeDamage(999, c.isPolice ? '被警车直接撞死' : '被行驶中的车辆直接撞死');
               AudioSys.playCrash();
             }
           }
@@ -4538,7 +4559,7 @@
               const end = state.playerPos.clone().add(new THREE.Vector3((Math.random()-0.5)*2.0, 1.1, (Math.random()-0.5)*2.0));
               spawnTracer(start, end);
               if (Math.random() < 0.14) {
-                takeDamage(state.inCar ? 2 : 4, '你在與警方的交火中倒下了');
+                takeDamage(state.inCar ? 3 : 6, '你在與警方的交火中倒下了');
               }
             }
           }
@@ -4739,7 +4760,7 @@
         ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
       };
       if (!state.storyDone && STORY_MISSIONS[state.missionIdx] && STORY_MISSIONS[state.missionIdx].type !== 'kills') {
-        const pt = getDistrictCenter(STORY_MISSIONS[state.missionIdx].targetDistrict);
+        const pt = getMissionTarget(STORY_MISSIONS[state.missionIdx]);
         drawEdgePoint(pt.x, pt.z, '#f5c542', false);
       }
       if (state.navMarker) drawEdgePoint(state.navMarker.x, state.navMarker.z, '#c084fc', true);
@@ -4887,7 +4908,7 @@
       const policePt = getDistrictCenter('油麻地警署總部');
       icon(policePt.x, policePt.z, '#38bdf8', '★');
       if (!state.storyDone && STORY_MISSIONS[state.missionIdx] && STORY_MISSIONS[state.missionIdx].type !== 'kills') {
-        const pt = getDistrictCenter(STORY_MISSIONS[state.missionIdx].targetDistrict);
+        const pt = getMissionTarget(STORY_MISSIONS[state.missionIdx]);
         ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 4;
         ctx.beginPath(); ctx.arc(X(pt.x), Z(pt.z), 15, 0, Math.PI * 2); ctx.stroke();
         icon(pt.x, pt.z, '#f5c542', '!');
@@ -5230,26 +5251,50 @@
       }).catch(() => {});
 
       const REMOTE_COLORS = [0x38bdf8, 0xf472b6, 0xfacc15, 0x4ade80, 0xa78bfa, 0xfb923c, 0x2dd4bf, 0xf87171];
+      // ---- 联机 v2:射击同步 + 车辆同步(事件捎带 presence 轮询) ----
+      const onlineEventQueue = [];   // 待发送事件 shot/hit/kill
+      let lastEventId = 0;           // 已处理的最大事件 id(去重游标)
+      const seenEventIds = new Set();
+
       function makeNameLabel(name) {
         const canvas = document.createElement('canvas');
-        canvas.width = 256; canvas.height = 64;
-        const ctx = canvas.getContext('2d');
-        ctx.font = 'bold 34px sans-serif';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        const w = Math.min(248, ctx.measureText(name).width + 28);
-        ctx.fillStyle = 'rgba(0,0,0,0.55)';
-        const x0 = (256 - w) / 2;
-        if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x0, 10, w, 44, 12); ctx.fill(); }
-        else ctx.fillRect(x0, 10, w, 44);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(name, 128, 33, 240);
+        canvas.width = 256; canvas.height = 84;
         const tex = new THREE.CanvasTexture(canvas);
         const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-        sprite.scale.set(2.6, 0.65, 1);
-        sprite.position.y = 2.35;
+        sprite.scale.set(2.6, 0.85, 1);
         sprite.renderOrder = 999;
-        return sprite;
+        const draw = (hp) => {
+          const ctx = canvas.getContext('2d');
+          ctx.clearRect(0, 0, 256, 84);
+          ctx.font = 'bold 32px sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          const w = Math.min(248, Math.max(ctx.measureText(name).width + 28, 110));
+          const x0 = (256 - w) / 2;
+          ctx.fillStyle = 'rgba(0,0,0,0.55)';
+          if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x0, 4, w, 42, 12); ctx.fill(); }
+          else ctx.fillRect(x0, 4, w, 42);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(name, 128, 26, 240);
+          // 血条
+          const ratio = Math.max(0, Math.min(1, (hp == null ? 100 : hp) / 100));
+          ctx.fillStyle = 'rgba(0,0,0,0.6)';
+          ctx.fillRect(x0 + 6, 54, w - 12, 12);
+          ctx.fillStyle = ratio > 0.45 ? '#4ade80' : ratio > 0.22 ? '#facc15' : '#ef4444';
+          if (ratio > 0) ctx.fillRect(x0 + 8, 56, (w - 16) * ratio, 8);
+          tex.needsUpdate = true;
+        };
+        draw(100);
+        return { sprite, draw };
       }
+
+      function buildRemoteCar(carInfo) {
+        const color = (carInfo.color == null ? 0x94a3b8 : carInfo.color) >>> 0;
+        const built = carInfo.type === 'motorcycle' ? createMotorcycleMesh(color)
+          : carInfo.type === 'bicycle' ? createBicycleMesh(color)
+          : createCarMesh(carInfo.type, color);
+        return built.group;
+      }
+
       function syncRemotePlayers(players) {
         const seen = new Set();
         for (const p of players) {
@@ -5257,24 +5302,50 @@
           let rp = remotePlayers.get(p.id);
           if (!rp) {
             const color = REMOTE_COLORS[Math.abs(p.id) % REMOTE_COLORS.length];
-            const res = buildHumanoid(color, 0x334155, false, false);
+            const res = buildHumanoid(color, 0x334155, true, false);
             const group = res.group;
-            group.add(makeNameLabel(p.username));
             group.position.set(p.x, p.y, p.z);
             group.rotation.y = p.yaw;
             scene.add(group);
-            rp = { group, target: new THREE.Vector3(p.x, p.y, p.z), targetYaw: p.yaw, inCar: p.inCar, username: p.username };
+            const label = makeNameLabel(p.username);
+            label.sprite.position.set(p.x, p.y + 2.5, p.z);
+            scene.add(label.sprite);
+            rp = { group, label, hp: p.hp == null ? 100 : p.hp,
+              target: new THREE.Vector3(p.x, p.y, p.z), targetYaw: p.yaw,
+              inCar: p.inCar, username: p.username,
+              carGroup: null, carKey: '', carTarget: new THREE.Vector3(p.x, 0, p.z), carTargetYaw: p.yaw };
+            label.draw(rp.hp);
             remotePlayers.set(p.id, rp);
             showToast('🟢 ' + p.username + ' 進入了城市');
           } else {
             rp.target.set(p.x, p.y, p.z);
             rp.targetYaw = p.yaw;
             rp.inCar = p.inCar;
+            const hp = p.hp == null ? 100 : p.hp;
+            if (Math.round(hp) !== Math.round(rp.hp)) { rp.hp = hp; rp.label.draw(hp); }
+          }
+          // 远程车辆:车型/颜色变化时重建,下车移除
+          const carKey = p.car ? p.car.type + ':' + p.car.color : '';
+          if (carKey !== rp.carKey) {
+            if (rp.carGroup) { scene.remove(rp.carGroup); rp.carGroup = null; }
+            rp.carKey = carKey;
+            if (p.car) {
+              rp.carGroup = buildRemoteCar(p.car);
+              rp.carGroup.position.set(p.x, 0, p.z);
+              rp.carGroup.rotation.y = p.car.yaw || 0;
+              scene.add(rp.carGroup);
+            }
+          }
+          if (p.car) {
+            rp.carTarget.set(p.x, 0, p.z);
+            rp.carTargetYaw = p.car.yaw || 0;
           }
         }
         for (const [id, rp] of remotePlayers) {
           if (!seen.has(id)) {
             scene.remove(rp.group);
+            scene.remove(rp.label.sprite);
+            if (rp.carGroup) scene.remove(rp.carGroup);
             remotePlayers.delete(id);
             showToast('⚪ ' + rp.username + ' 離開了城市');
           }
@@ -5290,33 +5361,122 @@
           while (dy < -Math.PI) dy += Math.PI * 2;
           rp.group.rotation.y += dy * k;
           rp.group.visible = !rp.inCar;
+          if (rp.carGroup) {
+            rp.carGroup.position.lerp(rp.carTarget, k);
+            let cy = rp.carTargetYaw - rp.carGroup.rotation.y;
+            while (cy > Math.PI) cy -= Math.PI * 2;
+            while (cy < -Math.PI) cy += Math.PI * 2;
+            rp.carGroup.rotation.y += cy * k;
+          }
+          const anchor = rp.inCar && rp.carGroup ? rp.carGroup.position : rp.group.position;
+          rp.label.sprite.position.set(anchor.x, anchor.y + (rp.inCar ? 2.7 : 2.5), anchor.z);
         }
       }
       window.updateRemotePlayers = updateRemotePlayers;
+
+      // 开枪钩子:fireWeapon 在联机模式调用。客户端判定远程命中(NPC/车辆已挡住的距离不算),
+      // 广播弹道 shot 事件;命中则另发 hit 事件(伤害按 WEAPONS 原数值,车内目标减半)。
+      window.onlineFireHook = (info) => {
+        if (state.gameMode !== 'online' || !accountUser) return;
+        const ends = [];
+        const hitDamage = new Map(); // targetId -> 总伤害
+        for (const pellet of info.pellets) {
+          let end = pellet.end;
+          let bestProj = pellet.maxDist;
+          let bestId = null;
+          for (const [id, rp] of remotePlayers) {
+            if (rp.hp <= 0) continue;
+            const center = rp.group.position.clone().add(new THREE.Vector3(0, rp.inCar ? 1.0 : 1.15, 0));
+            const toRp = center.clone().sub(info.origin);
+            const proj = toRp.dot(pellet.dir);
+            if (proj > 0 && proj < bestProj) {
+              const perpSq = toRp.lengthSq() - proj * proj;
+              const radius = rp.inCar ? 1.7 : 0.9;
+              if (perpSq < radius * radius) { bestProj = proj; bestId = id; }
+            }
+          }
+          if (bestId != null) {
+            end = info.origin.clone().addScaledVector(pellet.dir, bestProj);
+            const rp = remotePlayers.get(bestId);
+            const dmg = info.damage * (rp.inCar ? 0.5 : 1);
+            hitDamage.set(bestId, (hitDamage.get(bestId) || 0) + dmg);
+            spawnSparks(end, 0xef4444, 7);
+          }
+          ends.push([+end.x.toFixed(2), +end.y.toFixed(2), +end.z.toFixed(2)]);
+        }
+        onlineEventQueue.push({ kind: 'shot',
+          ox: +info.gunPos.x.toFixed(2), oy: +info.gunPos.y.toFixed(2), oz: +info.gunPos.z.toFixed(2),
+          ends, wep: info.wep });
+        for (const [targetId, dmg] of hitDamage) {
+          onlineEventQueue.push({ kind: 'hit', targetId, dmg: Math.round(dmg), wep: info.wep });
+          const ch = document.getElementById('crosshair');
+          if (ch) { ch.classList.add('hit'); setTimeout(() => ch.classList.remove('hit'), 110); }
+          AudioSys.playHit();
+        }
+      };
+
+      function handleOnlineEvent(ev) {
+        if (!ev || seenEventIds.has(ev.id)) return;
+        seenEventIds.add(ev.id);
+        if (seenEventIds.size > 500) seenEventIds.clear();
+        if (ev.kind === 'shot') {
+          const from = new THREE.Vector3(ev.ox, ev.oy, ev.oz);
+          for (const e of (ev.ends || [])) {
+            spawnTracer(from.clone(), new THREE.Vector3(e[0], e[1], e[2]));
+          }
+          spawnSparks(from, 0xfbbf24, 3); // 枪口火光近似
+          if (from.distanceTo(state.playerPos) < 55) AudioSys.playShot(ev.wep || 0);
+        } else if (ev.kind === 'hit') {
+          if (!accountUser || ev.targetId !== accountUser.id || state.wasted) return;
+          const flash = document.getElementById('hurt-flash');
+          if (flash) { flash.style.transition = 'none'; flash.style.opacity = '1';
+            requestAnimationFrame(() => { flash.style.transition = 'opacity .45s ease-out'; flash.style.opacity = '0'; }); }
+          showToast('💥 被 ' + ev.fromName + ' 擊中 -' + ev.dmg);
+          takeDamage(ev.dmg, '你被 ' + ev.fromName + ' 擊倒了');
+          if (state.hp <= 0) {
+            onlineEventQueue.push({ kind: 'kill', killerId: ev.fromId, killerName: ev.fromName });
+          }
+        } else if (ev.kind === 'kill') {
+          if (accountUser && ev.killerId === accountUser.id) {
+            showToast('🎯 你擊殺了 ' + ev.fromName + '！');
+          } else {
+            showToast('☠️ ' + (ev.killerName || '有人') + ' 擊殺了 ' + ev.fromName);
+          }
+        }
+      }
+
       async function presenceTick() {
         if (state.gameMode !== 'online' || !accountUser) return;
+        const events = onlineEventQueue.splice(0, onlineEventQueue.length);
         try {
           const r = await fetch('/api/presence', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({
               x: state.playerPos.x, y: state.playerPos.y, z: state.playerPos.z,
-              yaw: state.playerYaw, inCar: !!state.inCar
+              yaw: state.inCar ? state.inCar.mesh.rotation.y : state.playerYaw,
+              inCar: !!state.inCar,
+              hp: Math.round(state.hp),
+              car: state.inCar ? { type: state.inCar.type, color: state.inCar.color,
+                yaw: state.inCar.mesh.rotation.y } : null,
+              events, since: lastEventId
             })
           });
-          if (!r.ok) return;
+          if (!r.ok) { onlineEventQueue.unshift(...events); return; }
           const data = await r.json();
           syncRemotePlayers(data.players || []);
+          for (const ev of (data.events || [])) handleOnlineEvent(ev);
+          if (data.lastEventId) lastEventId = Math.max(lastEventId, data.lastEventId);
           const badge = document.getElementById('online-badge');
           if (badge) badge.textContent = '🟢 聯機中 · 在線 ' + (data.online || 1) + ' 人';
-        } catch (e) { /* transient network error: next tick retries */ }
+        } catch (e) { onlineEventQueue.unshift(...events); /* transient: next tick retries */ }
       }
       function startOnlinePresence() {
         const badge = document.getElementById('online-badge');
         if (badge) badge.style.display = 'block';
         presenceTick();
         if (presenceTimer) clearInterval(presenceTimer);
-        presenceTimer = setInterval(presenceTick, 500);
+        presenceTimer = setInterval(presenceTick, 350);
       }
 
       const startWithMode = (mode) => {

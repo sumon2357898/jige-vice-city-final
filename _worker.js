@@ -1,6 +1,7 @@
 // 霁哥罪恶城市 — 账号 + 联机 presence 后端 (Cloudflare Pages _worker.js + D1)
 // 路由见 _routes.json:只有 /api/* 进 worker,其余静态资源由 Pages 直接 serve。
-// 密码加盐 SHA-256 存 D1;session 为 HttpOnly cookie;presence 轮询同步位置。
+// 密码加盐 SHA-256 存 D1;session 为 HttpOnly cookie;presence 轮询同步位置/血量/车辆,
+// 并捎带短期事件(开枪/命中/击杀),事件按自增 id 拉取去重,过期自动清理。
 
 let schemaReady = false;
 
@@ -27,9 +28,25 @@ async function ensureSchema(env) {
       z REAL NOT NULL DEFAULT 0,
       yaw REAL NOT NULL DEFAULT 0,
       in_car INTEGER NOT NULL DEFAULT 0,
+      hp REAL NOT NULL DEFAULT 100,
+      car_type TEXT,
+      car_color INTEGER,
+      car_yaw REAL,
       updated_at INTEGER NOT NULL
     )`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      username TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      payload TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    )`),
   ]);
+  // v1 老表补列(已存在则报错忽略)
+  for (const col of ["hp REAL NOT NULL DEFAULT 100", "car_type TEXT", "car_color INTEGER", "car_yaw REAL"]) {
+    try { await env.DB.prepare(`ALTER TABLE presence ADD COLUMN ${col}`).run(); } catch {}
+  }
   schemaReady = true;
 }
 
@@ -87,6 +104,33 @@ function validUsername(name) {
   return typeof name === "string" && /^[\p{L}\p{N}_]{2,16}$/u.test(name.trim());
 }
 
+const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, num(v)));
+const CAR_TYPES = new Set(["sports", "sedan", "taxi", "police", "suv", "motorcycle", "bicycle"]);
+
+// 只收白名单事件并清洗数值,防止伪造离谱伤害/坐标
+function sanitizeEvent(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  if (raw.kind === "shot") {
+    const ends = Array.isArray(raw.ends) ? raw.ends.slice(0, 5).map((e) =>
+      Array.isArray(e) ? [clamp(e[0], -400, 400), clamp(e[1], -10, 60), clamp(e[2], -400, 400)] : null
+    ).filter(Boolean) : [];
+    if (!ends.length) return null;
+    return { kind: "shot", ox: clamp(raw.ox, -400, 400), oy: clamp(raw.oy, -10, 60),
+      oz: clamp(raw.oz, -400, 400), ends, wep: clamp(raw.wep, 0, 3) | 0 };
+  }
+  if (raw.kind === "hit") {
+    const targetId = num(raw.targetId) | 0;
+    if (!targetId) return null;
+    return { kind: "hit", targetId, dmg: clamp(raw.dmg, 1, 130), wep: clamp(raw.wep, 0, 3) | 0 };
+  }
+  if (raw.kind === "kill") {
+    return { kind: "kill", killerId: num(raw.killerId) | 0,
+      killerName: String(raw.killerName || "").slice(0, 16) };
+  }
+  return null;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -133,9 +177,9 @@ export default {
     }
 
     if (path === "/api/logout" && method === "POST") {
+      const me = await currentUser(request, env);
       const token = readCookie(request, COOKIE);
       if (token) await env.DB.prepare("DELETE FROM sessions WHERE token = ?").bind(token).run();
-      const me = await currentUser(request, env);
       if (me) await env.DB.prepare("DELETE FROM presence WHERE user_id = ?").bind(me.id).run();
       return json({ ok: true }, 200,
         { "set-cookie": `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0` });
@@ -150,25 +194,67 @@ export default {
       const me = await currentUser(request, env);
       if (!me) return err("请先登录再联机", 401);
       const now = Date.now();
-      const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+      const car = body.car && CAR_TYPES.has(body.car.type) ? body.car : null;
       await env.DB.prepare(
-        `INSERT INTO presence (user_id, username, x, y, z, yaw, in_car, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO presence (user_id, username, x, y, z, yaw, in_car, hp, car_type, car_color, car_yaw, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(user_id) DO UPDATE SET username = excluded.username, x = excluded.x,
            y = excluded.y, z = excluded.z, yaw = excluded.yaw, in_car = excluded.in_car,
-           updated_at = excluded.updated_at`
+           hp = excluded.hp, car_type = excluded.car_type, car_color = excluded.car_color,
+           car_yaw = excluded.car_yaw, updated_at = excluded.updated_at`
       ).bind(me.id, me.username, num(body.x), num(body.y), num(body.z), num(body.yaw),
-        body.inCar ? 1 : 0, now).run();
-      await env.DB.prepare("DELETE FROM presence WHERE updated_at < ?").bind(now - 10000).run();
+        car ? 1 : 0, clamp(body.hp, 0, 100),
+        car ? car.type : null, car ? (num(car.color) | 0) : null,
+        car ? num(car.yaw) : null, now).run();
+
+      // 捎带事件入库(每请求最多 20 条)
+      const incoming = Array.isArray(body.events) ? body.events.slice(0, 20) : [];
+      for (const raw of incoming) {
+        const ev = sanitizeEvent(raw);
+        if (!ev) continue;
+        await env.DB.prepare(
+          "INSERT INTO events (user_id, username, kind, payload, created_at) VALUES (?, ?, ?, ?, ?)"
+        ).bind(me.id, me.username, ev.kind, JSON.stringify(ev), now).run();
+      }
+
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM presence WHERE updated_at < ?").bind(now - 10000),
+        env.DB.prepare("DELETE FROM events WHERE created_at < ?").bind(now - 30000),
+      ]);
+
       const { results } = await env.DB.prepare(
-        "SELECT user_id, username, x, y, z, yaw, in_car FROM presence WHERE updated_at >= ?"
+        "SELECT user_id, username, x, y, z, yaw, in_car, hp, car_type, car_color, car_yaw FROM presence WHERE updated_at >= ?"
       ).bind(now - 10000).all();
+
+      // 事件拉取:since 为客户端已处理的最大事件 id;首次(since 缺失/0)只给游标不回放
+      const since = num(body.since) | 0;
+      let events = [];
+      let lastEventId = since;
+      if (since > 0) {
+        const { results: evRows } = await env.DB.prepare(
+          "SELECT id, user_id, username, payload FROM events WHERE id > ? AND user_id != ? AND created_at >= ? ORDER BY id ASC LIMIT 100"
+        ).bind(since, me.id, now - 30000).all();
+        events = evRows.map((r) => {
+          let p = {};
+          try { p = JSON.parse(r.payload); } catch {}
+          return { id: r.id, fromId: r.user_id, fromName: r.username, ...p };
+        });
+        if (events.length) lastEventId = events[events.length - 1].id;
+      }
+      if (events.length < 100) {
+        const maxRow = await env.DB.prepare("SELECT MAX(id) AS m FROM events").first();
+        if (maxRow && maxRow.m) lastEventId = Math.max(since, maxRow.m);
+      }
+
       return json({
         online: results.length,
         players: results.filter((p) => p.user_id !== me.id).map((p) => ({
           id: p.user_id, username: p.username, x: p.x, y: p.y, z: p.z, yaw: p.yaw,
-          inCar: !!p.in_car,
+          inCar: !!p.in_car, hp: p.hp,
+          car: p.car_type ? { type: p.car_type, color: p.car_color, yaw: p.car_yaw } : null,
         })),
+        events,
+        lastEventId,
       });
     }
 
