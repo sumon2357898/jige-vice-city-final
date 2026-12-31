@@ -243,7 +243,7 @@ export default {
       }
       if (events.length < 100) {
         const maxRow = await env.DB.prepare("SELECT MAX(id) AS m FROM events").first();
-        if (maxRow && maxRow.m) lastEventId = Math.max(since, maxRow.m);
+        lastEventId = Math.max(since, (maxRow && maxRow.m) || 0);
       }
 
       return json({
