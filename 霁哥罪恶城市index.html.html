@@ -5253,7 +5253,7 @@
       const REMOTE_COLORS = [0x38bdf8, 0xf472b6, 0xfacc15, 0x4ade80, 0xa78bfa, 0xfb923c, 0x2dd4bf, 0xf87171];
       // ---- 联机 v2:射击同步 + 车辆同步(事件捎带 presence 轮询) ----
       const onlineEventQueue = [];   // 待发送事件 shot/hit/kill
-      let lastEventId = 0;           // 已处理的最大事件 id(去重游标)
+      let lastEventId = -1;           // 已处理的最大事件 id(去重游标)
       const seenEventIds = new Set();
 
       function makeNameLabel(name) {
@@ -5466,7 +5466,7 @@
           const data = await r.json();
           syncRemotePlayers(data.players || []);
           for (const ev of (data.events || [])) handleOnlineEvent(ev);
-          if (data.lastEventId) lastEventId = Math.max(lastEventId, data.lastEventId);
+          if (data.lastEventId != null) lastEventId = Math.max(lastEventId, data.lastEventId);
           const badge = document.getElementById('online-badge');
           if (badge) badge.textContent = '🟢 聯機中 · 在線 ' + (data.online || 1) + ' 人';
         } catch (e) { onlineEventQueue.unshift(...events); /* transient: next tick retries */ }

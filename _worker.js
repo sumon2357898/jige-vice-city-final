@@ -227,10 +227,10 @@ export default {
       ).bind(now - 10000).all();
 
       // 事件拉取:since 为客户端已处理的最大事件 id;首次(since 缺失/0)只给游标不回放
-      const since = num(body.since) | 0;
+      const since = body.since == null ? -1 : (num(body.since) | 0);
       let events = [];
       let lastEventId = since;
-      if (since > 0) {
+      if (since >= 0) {
         const { results: evRows } = await env.DB.prepare(
           "SELECT id, user_id, username, payload FROM events WHERE id > ? AND user_id != ? AND created_at >= ? ORDER BY id ASC LIMIT 100"
         ).bind(since, me.id, now - 30000).all();
