@@ -1551,8 +1551,8 @@
     const SEA_X = 122;                 // 海岸線
     const DOCK = { x: 120, z: 27 };    // 碼頭中心(棧橋 x 106..134, z 15..39)
     const ISLAND = { x: 285, z: 27 };  // 人工島中心(陸地 x 247..323, z -11..65)
-    const BOAT_BERTH = { x: 137, z: 27, yaw: Math.PI / 2 };   // 碼頭泊位
-    const ISLAND_BERTH = { x: 243, z: 27, yaw: -Math.PI / 2 };
+    const BOAT_BERTH = { x: 138.5, z: 27, yaw: 0 };   // 碼頭泊位(平行棧橋,不穿模)
+    const ISLAND_BERTH = { x: 238, z: 27, yaw: 0 };  // 人工島泊位(平行小碼頭)
     const HELIPAD = { x: 302, z: 27, yaw: -Math.PI / 2 };
     function isLandAt(x, z) {
       if (x <= SEA_X) return true;
@@ -1561,6 +1561,25 @@
       return false;
     }
     window.__isLandAt = isLandAt;
+    // 地面/屋頂支撐高度:人物站屋頂、直升機停屋頂共用
+    function terrainHeightAt(x, z) {
+      if (x >= 248 && x <= 322 && z >= -12 && z <= 66) {
+        if (Math.hypot(x - HELIPAD.x, z - HELIPAD.z) < 7) return 1.15; // 停機坪
+        return 0.8; // 人工島草坪
+      }
+      if (x >= 241 && x <= 251 && z >= 18 && z <= 36) return 0.8;  // 島上小碼頭
+      if (x >= 106 && x <= 134 && z >= 15 && z <= 39) return 0.8;  // 碼頭棧橋
+      if (x >= 108 && x <= 124) return 0.3;                        // 海岸沙灘
+      return 0;
+    }
+    function supportHeightAt(x, z) {
+      let y = terrainHeightAt(x, z);
+      for (const r of roofs) {
+        if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ && r.y > y) y = r.y;
+      }
+      return y;
+    }
+    window.__supportHeightAt = supportHeightAt;
 
     // 16 區港味 & 台灣味繁體中文地名 (對應 4x4 街區 bx: -2..1, bz: -2..1)
     const DISTRICTS = [
@@ -1738,6 +1757,8 @@
     let gpsRoute = [];
     let gpsTimer = 0;
     const colliders = [];     // { minX, maxX, minZ, maxZ, h }
+    const roofs = [];         // { minX, maxX, minZ, maxZ, y } 可站/可停屋頂
+    const enterables = [];    // 可進入大樓 {name, door:{x,z}, inside:{x,z}, exit:{x,z}}
     const cars = [];          // vehicle objects
     const npcs = [];          // pedestrian & police objects
     const bullets = [];       // visual tracer lines
@@ -2000,6 +2021,7 @@
         }
       }
       buildSeaDockIsland();
+      buildEnterableBuildings();
       // All wall AC units as one instanced mesh
       if (AC_POSITIONS.length) {
         const acs = new THREE.InstancedMesh(vis.acGeo, vis.acMat, AC_POSITIONS.length);
@@ -2053,6 +2075,7 @@
       const hutMat = new THREE.MeshStandardMaterial({ color: 0x274156, roughness: 0.9 });
       box(8, 4.5, 10, hutMat, 111, 2.6, 18);
       colliders.push({ minX: 107, maxX: 115, minZ: 13, maxZ: 23, h: 5 });
+      roofs.push({ minX: 107.3, maxX: 114.7, minZ: 13.3, maxZ: 22.7, y: 4.9 });
       const dockSign = makeNeonSign('碼頭 MARINA', '#22d3ee', 18);
       dockSign.position.set(111, 6.2, 18); dockSign.rotation.y = -Math.PI / 2;
       scene.add(dockSign);
@@ -2084,6 +2107,109 @@
       minimapBuildings.push({ x: ISLAND.x, z: ISLAND.z, w: 76, d: 80, color: '#2f6b3e' });
     }
 
+
+    // 可進入大樓:門口霓虹門+光圈,走進去傳送到室內空間(遠處獨立房間),室內門走出回門口
+    function buildEnterableBuildings() {
+      const defs = [
+        { name: '士林夜市大樓 · 美食廣場', door: { x: -35, z: 41.6 }, inside: { x: -340, z: -60 }, color: '#ff2e88', sign: '美食廣場' },
+        { name: '西門町大樓 · 潮流商場', door: { x: 19, z: -12.4 }, inside: { x: -340, z: 0 }, color: '#00c2d8', sign: '潮流商場' },
+        { name: '尖沙咀大樓 · 海濱酒店大堂', door: { x: 19, z: 95.6 }, inside: { x: -340, z: 60 }, color: '#f5c542', sign: '海濱酒店' },
+        { name: '人工島酒店 · 度假大堂', door: { x: 272, z: 9.6 }, inside: { x: -340, z: 120 }, color: '#4ade80', sign: '度假酒店' }
+      ];
+      const doorMat = new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.35, metalness: 0.4 });
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0xf5c542, roughness: 0.4, metalness: 0.5 });
+      for (const def of defs) {
+        // 門口:深色門洞+金框+霓虹招牌+地面光圈
+        const dz = def.door.z;
+        box(2.6, 3.6, 0.35, doorMat, def.door.x, 1.8, dz - 0.55);
+        box(3.0, 0.28, 0.4, frameMat, def.door.x, 3.72, dz - 0.5);
+        box(0.28, 3.6, 0.4, frameMat, def.door.x - 1.42, 1.8, dz - 0.5);
+        box(0.28, 3.6, 0.4, frameMat, def.door.x + 1.42, 1.8, dz - 0.5);
+        const sign = makeNeonSign(def.sign + ' ▶可進入', def.color, 8);
+        sign.position.set(def.door.x, 5.1, dz - 0.35);
+        scene.add(sign);
+        const ring = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.55, 28),
+          new THREE.MeshBasicMaterial({ color: 0xf5c542, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(def.door.x, terrainHeightAt(def.door.x, dz) + 0.07, dz + 0.7);
+        scene.add(ring);
+        def.doorRing = ring;
+        // 室內:18x14 房間(地板/牆/櫃檯/桌椅/貨架/燈/出口門)
+        const ix = def.inside.x, iz = def.inside.z;
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0x8a6f52, roughness: 0.85 });
+        const wallMat = new THREE.MeshStandardMaterial({ color: 0xe8ddc9, roughness: 0.95 });
+        const accentMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(def.color), roughness: 0.6 });
+        const fl = box(18.6, 0.3, 14.6, floorMat, ix, -0.15, iz); fl.castShadow = false;
+        box(18.6, 3.6, 0.5, wallMat, ix, 1.8, iz - 7.05);
+        box(18.6, 3.6, 0.5, wallMat, ix, 1.8, iz + 7.05);
+        box(0.5, 3.6, 14.6, wallMat, ix - 9.05, 1.8, iz);
+        box(0.5, 3.6, 14.6, wallMat, ix + 9.05, 1.8, iz);
+        colliders.push({ minX: ix - 9.3, maxX: ix + 9.3, minZ: iz - 7.3, maxZ: iz - 6.8, h: 3.6 });
+        colliders.push({ minX: ix - 9.3, maxX: ix + 9.3, minZ: iz + 6.8, maxZ: iz + 7.3, h: 3.6 });
+        colliders.push({ minX: ix - 9.3, maxX: ix - 8.8, minZ: iz - 7.3, maxZ: iz + 7.3, h: 3.6 });
+        colliders.push({ minX: ix + 8.8, maxX: ix + 9.3, minZ: iz - 7.3, maxZ: iz + 7.3, h: 3.6 });
+        // 櫃檯+後牆招牌
+        box(7, 1.15, 1.1, accentMat, ix, 0.58, iz - 4.6);
+        colliders.push({ minX: ix - 3.5, maxX: ix + 3.5, minZ: iz - 5.15, maxZ: iz - 4.05, h: 1.2 });
+        const inSign = makeNeonSign(def.sign, def.color, 9);
+        inSign.position.set(ix, 2.7, iz - 6.72);
+        scene.add(inSign);
+        // 桌椅+貨架+盆栽
+        const tableMat = new THREE.MeshStandardMaterial({ color: 0x5b4632, roughness: 0.8 });
+        for (const [ox, oz] of [[-5.5, -0.5], [0, 0.8], [5.5, -0.5], [-3, 3.6], [3.2, 3.6]]) {
+          box(1.9, 0.14, 1.9, tableMat, ix + ox, 0.95, iz + oz);
+          box(0.22, 0.9, 0.22, tableMat, ix + ox, 0.45, iz + oz);
+          colliders.push({ minX: ix + ox - 0.95, maxX: ix + ox + 0.95, minZ: iz + oz - 0.95, maxZ: iz + oz + 0.95, h: 1.05 });
+        }
+        for (const sx of [-7.6, 7.6]) {
+          box(1.6, 2.5, 5.5, tableMat, ix + sx, 1.25, iz - 2.5);
+          colliders.push({ minX: ix + sx - 0.8, maxX: ix + sx + 0.8, minZ: iz - 5.25, maxZ: iz + 0.25, h: 2.5 });
+        }
+        const light = new THREE.PointLight(0xffe2b0, 0.95, 30);
+        light.position.set(ix, 3.3, iz);
+        scene.add(light);
+        // 出口門(南牆)+光圈
+        box(2.6, 3.4, 0.35, doorMat, ix, 1.7, iz + 6.72);
+        const outSign = makeNeonSign('出口 EXIT', '#f5c542', 5.5);
+        outSign.position.set(ix, 3.15, iz + 6.45); outSign.rotation.y = Math.PI;
+        scene.add(outSign);
+        const outRing = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.4, 28),
+          new THREE.MeshBasicMaterial({ color: 0xf5c542, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
+        outRing.rotation.x = -Math.PI / 2;
+        outRing.position.set(ix, 0.07, iz + 5.6);
+        scene.add(outRing);
+        def.exit = { x: ix, z: iz + 5.6 };
+        enterables.push(def);
+      }
+    }
+    // 走進門光圈傳送(室內外),冷卻防來回彈
+    function checkEnterableDoors() {
+      if (state.inCar || state.wasted) return;
+      const now = performance.now();
+      if (state.doorCooldownUntil && now < state.doorCooldownUntil) return;
+      const px = state.playerPos.x, pz = state.playerPos.z;
+      for (const def of enterables) {
+        if (!state.insideName && Math.hypot(px - def.door.x, pz - (def.door.z + 0.7)) < 1.7 && state.playerPos.y < 2) {
+          state.playerPos.set(def.inside.x, 0, def.inside.z + 2.4);
+          state.playerVelY = 0; state.insideName = def.name;
+          state.doorCooldownUntil = now + 1400;
+          playerMesh.position.copy(state.playerPos);
+          showLocationBanner(def.name);
+          showToast('🏢 已進入【' + def.name + '】,南邊出口門出去');
+          return;
+        }
+        if (state.insideName === def.name && Math.hypot(px - def.exit.x, pz - def.exit.z) < 1.6) {
+          state.playerPos.set(def.door.x, terrainHeightAt(def.door.x, def.door.z + 2.6), def.door.z + 2.6);
+          state.playerVelY = 0; state.insideName = null;
+          state.doorCooldownUntil = now + 1400;
+          playerMesh.position.copy(state.playerPos);
+          showToast('🏢 已離開【' + def.name + '】');
+          return;
+        }
+      }
+    }
+    window.__checkEnterableDoors = checkEnterableDoors;
+
     // 車庫:開放式大棚(西面朝公園開口),霓虹招牌,20 個固定車位
     function buildGarage(cx, cz) {
       const floorMat = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.95 });
@@ -2098,6 +2224,7 @@
       colliders.push({ minX: cx + 18.2, maxX: cx + 19.2, minZ: cz - 19, maxZ: cz + 19, h: 7 });
       colliders.push({ minX: cx - 19, maxX: cx + 19, minZ: cz - 19.2, maxZ: cz - 18.2, h: 7 });
       colliders.push({ minX: cx - 19, maxX: cx + 19, minZ: cz + 18.2, maxZ: cz + 19.2, h: 7 });
+      roofs.push({ minX: cx - 19.2, maxX: cx + 19.2, minZ: cz - 19.2, maxZ: cz + 19.2, y: 7.55 }); // 車庫屋頂可停直升機
       // 西面柱子 + 門楣
       for (const oz of [-18, -6, 6, 18]) box(0.8, 7, 0.8, pillarMat, cx - 18.7, 3.5, cz + oz);
       box(0.8, 1.6, 38, wallMat, cx - 18.7, 6.2, cz);
@@ -2284,6 +2411,7 @@
       }
 
       colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, h });
+      roofs.push({ minX: x - w / 2 + 0.3, maxX: x + w / 2 - 0.3, minZ: z - d / 2 + 0.3, maxZ: z + d / 2 - 0.3, y: h + 1.05 });
       minimapBuildings.push({ x, z, w, d, color: '#6b5546' });
     }
 
@@ -2339,6 +2467,7 @@
       AC_POSITIONS.push([x - 3.2, 3.6, z + d / 2 + 0.28]);
 
       colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, h });
+      roofs.push({ minX: x - w / 2 + 0.3, maxX: x + w / 2 - 0.3, minZ: z - d / 2 + 0.3, maxZ: z + d / 2 - 0.3, y: h + 0.95 });
       minimapBuildings.push({ x, z, w, d, color: '#7a5c42' });
     }
 
@@ -3398,6 +3527,7 @@
       group.add(rotor);
       const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.7, 8), darkMat);
       mast.position.y = 3.25; group.add(mast);
+      group.scale.setScalar(0.82); // 機身縮小,減少視覺穿模
       for (const sx of [-1.05, 1.05]) {
         const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.6, 8), darkMat);
         skid.rotation.x = Math.PI / 2; skid.position.set(sx, 0.28, 0.2); group.add(skid);
@@ -3410,15 +3540,15 @@
     }
 
     const VEHICLE_TYPES = {
-      sports:     { radius: 1.8,  npcDist: 2.2, accel: 11.5, turn: 1.35, reverse: 6, engine: true },
-      sedan:      { radius: 1.85, npcDist: 2.2, accel: 9.0,  turn: 1.25, reverse: 6, engine: true },
-      taxi:       { radius: 1.85, npcDist: 2.2, accel: 9.0,  turn: 1.25, reverse: 6, engine: true },
-      police:     { radius: 1.85, npcDist: 2.2, accel: 10.5, turn: 1.3,  reverse: 6, engine: true },
-      suv:        { radius: 1.95, npcDist: 2.35, accel: 7.5, turn: 1.0,  reverse: 5, engine: true },
-      motorcycle: { radius: 0.9,  npcDist: 1.25, accel: 13.5, turn: 1.9, reverse: 4, engine: true, twoWheel: true },
-      bicycle:    { radius: 0.7,  npcDist: 1.05, accel: 4.6,  turn: 1.65, reverse: 2, engine: false, twoWheel: true },
-      boat:       { radius: 2.6,  npcDist: 3.0,  accel: 6.0,  turn: 0.85, reverse: 4, engine: true },
-      heli:       { radius: 2.4,  npcDist: 3.0,  accel: 9.0,  turn: 1.1,  reverse: 6, engine: true }
+      sports:     { radius: 1.8,  npcDist: 2.2, accel: 11.5, turn: 1.35, reverse: 6, engine: true, hl: 2.35, hw: 1.0 },
+      sedan:      { radius: 1.85, npcDist: 2.2, accel: 9.0,  turn: 1.25, reverse: 6, engine: true, hl: 2.35, hw: 1.0 },
+      taxi:       { radius: 1.85, npcDist: 2.2, accel: 9.0,  turn: 1.25, reverse: 6, engine: true, hl: 2.35, hw: 1.0 },
+      police:     { radius: 1.85, npcDist: 2.2, accel: 10.5, turn: 1.3,  reverse: 6, engine: true, hl: 2.35, hw: 1.0 },
+      suv:        { radius: 1.95, npcDist: 2.35, accel: 7.5, turn: 1.0,  reverse: 5, engine: true, hl: 2.5, hw: 1.05 },
+      motorcycle: { radius: 0.9,  npcDist: 1.25, accel: 13.5, turn: 1.9, reverse: 4, engine: true, twoWheel: true, hl: 1.1, hw: 0.35 },
+      bicycle:    { radius: 0.7,  npcDist: 1.05, accel: 4.6,  turn: 1.65, reverse: 2, engine: false, twoWheel: true, hl: 1.0, hw: 0.3 },
+      boat:       { radius: 2.6,  npcDist: 3.0,  accel: 6.0,  turn: 0.85, reverse: 4, engine: true, hl: 5.6, hw: 1.7 },
+      heli:       { radius: 2.4,  npcDist: 3.0,  accel: 9.0,  turn: 1.1,  reverse: 6, engine: true, hl: 3.4, hw: 1.5 }
     };
 
     // ===== 車庫購車:價目表(Ji 批准,顏色分檔;伺服器同表校驗) =====
@@ -3490,7 +3620,7 @@
       }
       if (user && user.heliOwned) {
         ownedHeli = addCar(HELIPAD.x, HELIPAD.z, HELIPAD.yaw, '霁哥直升機', 0xd61f2c, 26, false, false, false, 'heli');
-        ownedHeli.mesh.position.y = 1.15;
+        ownedHeli.alt = 1.15; ownedHeli.mesh.position.y = 1.15;
         ownedHeli.vesselKey = 'heli';
       }
     }
@@ -3512,7 +3642,7 @@
         name, color, maxSpeed, isPolice, isTaxi, type,
         mesh: built.group, wheels: built.wheels, frontSteer: built.frontSteer,
         fork: built.fork, crank: built.crank, sirenMeshes: built.sirenMeshes, rotor: built.rotor, tailRotor: built.tailRotor, alt: 0, vy: 0,
-        radius: spec.radius, npcDist: spec.npcDist, accel: spec.accel,
+        radius: spec.radius, npcDist: spec.npcDist, accel: spec.accel, hl: spec.hl || 2.35, hw: spec.hw || 1.0,
         turnRate: spec.turn, reverse: spec.reverse, twoWheel: !!spec.twoWheel,
         speed: 0, steerAngle: 0, lean: spec.twoWheel ? 0.09 : 0, pedalPhase: 0,
         hp: 0, maxHp: { bicycle: 60, motorcycle: 120, sedan: 220, taxi: 220, police: 260, sports: 280, suv: 320, boat: 600, heli: 800 }[type] || 220,
@@ -3558,13 +3688,31 @@
       const along = (Math.random() - 0.5) * 200;
       const horiz = Math.random() > 0.5;
       const side = (Math.random() > 0.5 ? 1 : -1) * (ROAD_WIDTH / 2 + 1.5);
-      const x = isPolice ? (state.playerPos.x + (Math.random() > 0.5 ? 42 : -42)) : (horiz ? along : roadIdx + side);
-      const z = isPolice ? (state.playerPos.z + (Math.random() > 0.5 ? 42 : -42)) : (horiz ? roadIdx + side : along);
-
-      res.group.position.set(THREE.MathUtils.clamp(x, -WORLD_LIMIT, WORLD_LIMIT), 0, THREE.MathUtils.clamp(z, -WORLD_LIMIT, WORLD_LIMIT));
+      let x = horiz ? along : roadIdx + side;
+      let z = horiz ? roadIdx + side : along;
+      let zone = 'city';
+      if (isPolice) {
+        if (state.playerPos.x >= 247) {
+          // 玩家在人工島:警察只在島上陸地生成,絕不站水面
+          zone = 'island';
+          x = 258 + Math.random() * 56;
+          z = -4 + Math.random() * 62;
+        } else if (state.playerPos.x > 122) {
+          x = 104 + Math.random() * 10; // 玩家在海上:警察在碼頭岸邊等
+          z = 18 + Math.random() * 18;
+        } else {
+          x = state.playerPos.x + (Math.random() > 0.5 ? 42 : -42);
+          z = state.playerPos.z + (Math.random() > 0.5 ? 42 : -42);
+        }
+      }
+      x = zone === 'island' ? THREE.MathUtils.clamp(x, 252, 320) : THREE.MathUtils.clamp(x, -WORLD_LIMIT, 116);
+      z = THREE.MathUtils.clamp(z, -WORLD_LIMIT, WORLD_LIMIT);
+      res.group.position.set(x, terrainHeightAt(x, z), z);
+      resolveCircleAABB(res.group.position, 0.45, 0);
+      if (!isLandAt(res.group.position.x, res.group.position.z)) res.group.position.set(100, 0, 27);
       scene.add(res.group);
       npcs.push({
-        isPolice,
+        isPolice, zone,
         mesh: res.group,
         limbs: res,
         hp: isPolice ? 90 : 50,
@@ -3582,24 +3730,103 @@
     // =========================================================
     // 9. COLLISION HELPERS
     // =========================================================
-    function resolveCircleAABB(pos, radius) {
-      pos.x = THREE.MathUtils.clamp(pos.x, -WORLD_LIMIT, 330);
-      pos.z = THREE.MathUtils.clamp(pos.z, -WORLD_LIMIT, WORLD_LIMIT);
+    // 圓 vs 建築AABB:y 高於建築頂(站屋頂/直升機飛越)時不擋;圓心在盒內時從最近面推出(修穿模卡牆)
+    function resolveCircleAABB(pos, radius, yOverride) {
+      const y = yOverride !== undefined ? yOverride : (pos.y || 0);
+      pos.x = THREE.MathUtils.clamp(pos.x, -430, 330);
+      pos.z = THREE.MathUtils.clamp(pos.z, -190, 210);
       for (let i = 0; i < colliders.length; i++) {
         const b = colliders[i];
+        if (y >= b.h - 0.05) continue;
         const cx = THREE.MathUtils.clamp(pos.x, b.minX, b.maxX);
         const cz = THREE.MathUtils.clamp(pos.z, b.minZ, b.maxZ);
         const dx = pos.x - cx;
         const dz = pos.z - cz;
         const distSq = dx * dx + dz * dz;
-        if (distSq < radius * radius) {
-          const dist = Math.sqrt(distSq) || 0.001;
+        if (distSq >= radius * radius) continue;
+        if (distSq > 0.000001) {
+          const dist = Math.sqrt(distSq);
           const overlap = radius - dist;
           pos.x += (dx / dist) * overlap;
           pos.z += (dz / dist) * overlap;
+        } else {
+          // 圓心已在建築內:從最近的面推出去
+          const dl = pos.x - b.minX, dr = b.maxX - pos.x, dn = pos.z - b.minZ, df = b.maxZ - pos.z;
+          const m = Math.min(dl, dr, dn, df);
+          if (m === dl) pos.x = b.minX - radius;
+          else if (m === dr) pos.x = b.maxX + radius;
+          else if (m === dn) pos.z = b.minZ - radius;
+          else pos.z = b.maxZ + radius;
         }
       }
     }
+    function pointInCollider(x, z, y) {
+      for (const b of colliders) {
+        if ((y || 0) >= b.h - 0.05) continue;
+        if (x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ) return true;
+      }
+      return false;
+    }
+    // 載具碰撞:沿車身軸多圓(車頭/車尾/船體),不再用單圓導致車頭船頭穿牆
+    const BOAT_RECTS = [
+      { minX: 106, maxX: 134, minZ: 15, maxZ: 39 },     // 碼頭棧橋
+      { minX: 241, maxX: 251, minZ: 18, maxZ: 36 },     // 島上小碼頭
+      { minX: 244, maxX: 326, minZ: -16, maxZ: 70 }     // 人工島陸地
+    ];
+    function resolveVehicleBody(c) {
+      const pos = c.mesh.position, yaw = c.mesh.rotation.y;
+      const y = c.type === 'heli' ? c.alt : 0;
+      const fx = Math.sin(yaw), fz = Math.cos(yaw);
+      const off = Math.max(0, c.hl - c.hw);
+      const circles = c.hl > 4 ? [-off, 0, off] : [-off, off];
+      const r = c.hw + 0.08;
+      let pushed = 0;
+      for (const o of circles) {
+        const tmp = { x: pos.x + fx * o, z: pos.z + fz * o, y };
+        const bx = tmp.x, bz = tmp.z;
+        resolveCircleAABB(tmp, r, y);
+        if (c.type === 'boat') {
+          for (const b of BOAT_RECTS) {
+            const cx2 = THREE.MathUtils.clamp(tmp.x, b.minX, b.maxX);
+            const cz2 = THREE.MathUtils.clamp(tmp.z, b.minZ, b.maxZ);
+            const dx = tmp.x - cx2, dz = tmp.z - cz2, d2 = dx * dx + dz * dz;
+            if (d2 >= r * r) continue;
+            if (d2 > 0.000001) { const d = Math.sqrt(d2); tmp.x += dx / d * (r - d); tmp.z += dz / d * (r - d); }
+            else { // 圓心進了陸地:從最近面推回水裡
+              const dl = tmp.x - b.minX, dr = b.maxX - tmp.x, dn = tmp.z - b.minZ, df = b.maxZ - tmp.z;
+              const m = Math.min(dl, dr, dn, df);
+              if (m === dl) tmp.x = b.minX - r;
+              else if (m === dr) tmp.x = b.maxX + r;
+              else if (m === dn) tmp.z = b.minZ - r;
+              else tmp.z = b.maxZ + r;
+            }
+          }
+          if (tmp.x < 125.5 + r) tmp.x = 125.5 + r; // 海岸線
+        }
+        const px = tmp.x - bx, pz = tmp.z - bz;
+        if (px || pz) { pos.x += px; pos.z += pz; pushed = Math.max(pushed, Math.hypot(px, pz)); }
+      }
+      return pushed;
+    }
+    // 人物 vs 載具:有向盒(貼車身側面不穿模,也不隔空推人)
+    function pushPersonOutOfVehicle(person, c, personR) {
+      if (c.type === 'heli' && c.alt > (person.y || 0) + 2.2) return 0; // 直升機在頭頂飛過不撞人
+      const yaw = c.mesh.rotation.y;
+      const dx = person.x - c.mesh.position.x, dz = person.z - c.mesh.position.z;
+      const fx = Math.sin(yaw), fz = Math.cos(yaw);
+      const lx = dx * fz - dz * fx;   // 橫向
+      const lz = dx * fx + dz * fz;   // 縱向
+      const hw = c.hw + personR, hl = c.hl + personR;
+      if (Math.abs(lx) >= hw || Math.abs(lz) >= hl) return 0;
+      const pushX = hw - Math.abs(lx), pushZ = hl - Math.abs(lz);
+      let nlx = lx, nlz = lz;
+      if (pushX < pushZ) nlx = Math.sign(lx || 1) * hw; else nlz = Math.sign(lz || 1) * hl;
+      person.x = c.mesh.position.x + nlx * fz + nlz * fx;
+      person.z = c.mesh.position.z - nlx * fx + nlz * fz;
+      return Math.min(pushX, pushZ);
+    }
+    window.__resolveVehicleBody = resolveVehicleBody;
+    window.__enterables = enterables;
 
     // =========================================================
     // 10. WEAPONS, SHOOTING & EFFECTS
@@ -4192,11 +4419,11 @@
     function spawnGangEnemy(x, z, cfg, isBoss) {
       const res = buildHumanoid(isBoss ? 0x111111 : 0x7f1d1d, 0x1f2937, true, false, false);
       if (isBoss) res.group.scale.setScalar(1.18);
-      res.group.position.set(THREE.MathUtils.clamp(x, -WORLD_LIMIT, WORLD_LIMIT), 0, THREE.MathUtils.clamp(z, -WORLD_LIMIT, WORLD_LIMIT));
-      resolveCircleAABB(res.group.position, 0.45);
+      res.group.position.set(THREE.MathUtils.clamp(x, -WORLD_LIMIT, 116), 0, THREE.MathUtils.clamp(z, -WORLD_LIMIT, WORLD_LIMIT));
+      resolveCircleAABB(res.group.position, 0.45, 0);
       scene.add(res.group);
       npcs.push({
-        isPolice: false, isGang: true, isBoss: !!isBoss, missionEnemy: true,
+        isPolice: false, isGang: true, isBoss: !!isBoss, missionEnemy: true, zone: 'city',
         mesh: res.group, limbs: res,
         hp: cfg.hp, maxHp: cfg.hp, dmg: cfg.dmg, hitChance: cfg.hit, shootInterval: cfg.interval,
         yaw: Math.random() * Math.PI * 2, speed: cfg.speed,
@@ -4513,8 +4740,8 @@
       if (state.wasted) return;
       if (state.inCar) {
         const c = state.inCar;
-        if (c.type === 'heli' && c.alt > 1.6) { showToast('🚁 先降落再下飛機(下降按鈕/Ctrl)'); return; }
-        if (c.type === 'boat' && !(c.mesh.position.x < 152 || c.mesh.position.x > 228)) {
+        if (c.type === 'heli' && c.alt > supportHeightAt(c.mesh.position.x, c.mesh.position.z) + 0.7) { showToast('🚁 先降落再下飛機(下降按鈕/Ctrl)'); return; }
+        if (c.type === 'boat' && !(c.mesh.position.x < 158 || c.mesh.position.x > 222)) {
           showToast('⛵ 在海上不能下船,先開到碼頭或人工島邊'); return;
         }
         exitCar();
@@ -4524,7 +4751,8 @@
       for (const c of cars) {
         if (c.dead) continue;
         const d = c.mesh.position.distanceTo(state.playerPos);
-        if (d < bestD) { bestD = d; best = c; }
+        const range = (c.type === 'boat' || c.type === 'heli') ? 8.5 : 4.6;
+        if (d < range && (best === null || d < bestD)) { bestD = d; best = c; }
       }
       if (best) {
         state.inCar = best;
@@ -4546,15 +4774,29 @@
     function exitCar() {
       if (!state.inCar) return;
       const car = state.inCar;
-      const sideDist = car.twoWheel ? 1.1 : 2.3;
-      const side = new THREE.Vector3(-Math.cos(car.mesh.rotation.y) * sideDist, 0, Math.sin(car.mesh.rotation.y) * sideDist);
-      state.playerPos.copy(car.mesh.position).add(side);
-      state.playerPos.y = 0;
-      if (car.type === 'boat') { // 下船落到码头/岛岸上
-        state.playerPos.x = car.mesh.position.x < 190 ? 130 : 250;
-        state.playerPos.z = THREE.MathUtils.clamp(car.mesh.position.z, 16, 38);
+      if (car.type === 'boat') { // 下船落到碼頭/島岸上,不嵌船體
+        state.playerPos.set(
+          car.mesh.position.x < 190 ? 130 : 250,
+          0.8,
+          THREE.MathUtils.clamp(car.mesh.position.z, 16, 38));
+      } else {
+        // 兩側候選下車點:選不嵌建築/不嵌車身的一側(屋頂下機站屋頂)
+        const sideDist = car.twoWheel ? 1.1 : car.hw + 1.15;
+        const baseY = car.type === 'heli' ? car.alt : terrainHeightAt(car.mesh.position.x, car.mesh.position.z);
+        let placed = false;
+        for (const sgn of [1, -1]) {
+          const ex = car.mesh.position.x - Math.cos(car.mesh.rotation.y) * sideDist * sgn;
+          const ez = car.mesh.position.z + Math.sin(car.mesh.rotation.y) * sideDist * sgn;
+          if (!pointInCollider(ex, ez, baseY)) {
+            state.playerPos.set(ex, baseY, ez);
+            placed = true;
+            break;
+          }
+        }
+        if (!placed) state.playerPos.set(car.mesh.position.x, baseY, car.mesh.position.z);
       }
-      resolveCircleAABB(state.playerPos, 0.5);
+      resolveCircleAABB(state.playerPos, 0.5, state.playerPos.y);
+      pushPersonOutOfVehicle(state.playerPos, car, 0.5);
       if (car.twoWheel) { car.lean = 0.09; car.mesh.rotation.z = car.lean; }
       state.inCar = null;
       playerMesh.visible = true;
@@ -4765,7 +5007,7 @@
             }
           }
         }
-        const dName = getDistrictAt(state.playerPos.x, state.playerPos.z);
+        const dName = state.insideName || getDistrictAt(state.playerPos.x, state.playerPos.z);
         if (dName !== state.currentDistrict) {
           state.currentDistrict = dName;
           showLocationBanner(dName);
@@ -4833,20 +5075,25 @@
         state.playerVelY = 7.8;
         state.onGround = false;
       }
+      const prevY = state.playerPos.y;
       state.playerVelY -= 20 * dt;
       state.playerPos.y += state.playerVelY * dt;
-      if (state.playerPos.y <= 0) {
-        state.playerPos.y = 0;
+      const groundY = supportHeightAt(state.playerPos.x, state.playerPos.z);
+      if (state.playerPos.y <= groundY && prevY >= groundY - 0.75) {
+        state.playerPos.y = groundY;
         state.playerVelY = 0;
         state.onGround = true;
+      } else if (state.playerPos.y > groundY + 0.02) {
+        state.onGround = false;
       }
 
-      resolveCircleAABB(state.playerPos, 0.55);
+      resolveCircleAABB(state.playerPos, 0.55, state.playerPos.y);
+      checkEnterableDoors();
       // 海域阻挡:步行过不了海,掉水里冲回最近岸边(码头或人工岛)
-      if (!isLandAt(state.playerPos.x, state.playerPos.z)) {
-        if (state.playerPos.x < 190) { state.playerPos.x = 126; state.playerPos.z = THREE.MathUtils.clamp(state.playerPos.z, 16, 38); }
+      if (!isLandAt(state.playerPos.x, state.playerPos.z) && state.playerPos.y < 2) {
+        if (state.playerPos.x < 190) { state.playerPos.x = 130; state.playerPos.z = THREE.MathUtils.clamp(state.playerPos.z, 16, 38); }
         else { state.playerPos.x = 250; state.playerPos.z = THREE.MathUtils.clamp(state.playerPos.z, 16, 38); }
-        state.playerPos.y = 0; state.playerVelY = 0;
+        state.playerPos.y = terrainHeightAt(state.playerPos.x, state.playerPos.z); state.playerVelY = 0;
         showToast('🌊 海水太深,游不过去!開船或直升機往返人工島');
       }
 
@@ -4920,12 +5167,12 @@
       playerLimbs.body.rotation.x = moving ? (sprint ? 0.1 : 0.05) : 0;
 
       // Nearest car prompt
-      let nearCar = null, bestD = 4.6;
+      let nearCar = null, bestD = 99;
       for (const c of cars) {
-        if (!c.dead && c.mesh.position.distanceTo(state.playerPos) < bestD) {
-          bestD = c.mesh.position.distanceTo(state.playerPos);
-          nearCar = c;
-        }
+        if (c.dead) continue;
+        const d = c.mesh.position.distanceTo(state.playerPos);
+        const range = (c.type === 'boat' || c.type === 'heli') ? 8.5 : 4.6;
+        if (d < range && d < bestD) { bestD = d; nearCar = c; }
       }
       const prompt = document.getElementById('interact-prompt');
       if (nearCar) {
@@ -5002,8 +5249,11 @@
           if (c.type === 'heli') {
             const up = state.keys['Space'] || state.keys['HeliUp'];
             const down = state.keys['ControlLeft'] || state.keys['KeyC'] || state.keys['HeliDown'];
-            const groundY = (c.mesh.position.x >= 247 && c.mesh.position.x <= 326 && c.mesh.position.z >= -14 && c.mesh.position.z <= 68) ? 1.15
-              : (c.mesh.position.x <= 134 && c.mesh.position.z >= 14 && c.mesh.position.z <= 40) ? 0.8 : 0;
+            const hp0 = c.mesh.position;
+            const groundY = Math.max(
+              supportHeightAt(hp0.x, hp0.z),
+              supportHeightAt(hp0.x + 1.6, hp0.z), supportHeightAt(hp0.x - 1.6, hp0.z),
+              supportHeightAt(hp0.x, hp0.z + 1.6), supportHeightAt(hp0.x, hp0.z - 1.6)); // 屋頂/停機坪/地面都能停
             if (c.fuel <= 0 && c.alt > groundY) c.alt = Math.max(groundY, c.alt - dt * 3.2);
             else if (up) c.alt = Math.min(60, c.alt + dt * 9);
             else if (down) c.alt = Math.max(groundY, c.alt - dt * 8);
@@ -5048,7 +5298,9 @@
         } else if (c.aiDrive) {
           if (c.isPolice && state.wanted >= 1) {
             // Police cruiser actively chases the player!
-            const toP = state.playerPos.clone().sub(c.mesh.position);
+            const chaseTarget = state.playerPos.clone();
+            if (chaseTarget.x > 122) chaseTarget.x = 112; // 玩家在海上/島上,警車在岸邊等,不下海
+            const toP = chaseTarget.sub(c.mesh.position);
             const targetYaw = Math.atan2(toP.x, toP.z);
             let diff = targetYaw - c.mesh.rotation.y;
             while (diff > Math.PI) diff -= Math.PI * 2;
@@ -5079,14 +5331,16 @@
           const prevPos = c.mesh.position.clone();
           c.mesh.position.addScaledVector(fwd, c.speed * dt);
           if (c.type === 'boat') {
-            // 船只能在水域:不能開上岸/上島
-            c.mesh.position.x = THREE.MathUtils.clamp(c.mesh.position.x, 130, 246);
+            // 船只能在水域:船體多圓碰撞,不能穿碼頭/島陸地/建築
             c.mesh.position.z = THREE.MathUtils.clamp(c.mesh.position.z, -90, 145);
+            resolveVehicleBody(c);
           } else if (c.type === 'heli') {
+            // 直升機不能穿建築:低於樓頂時被擋開滑開,高於樓頂可降落屋頂
             c.mesh.position.x = THREE.MathUtils.clamp(c.mesh.position.x, -150, 330);
             c.mesh.position.z = THREE.MathUtils.clamp(c.mesh.position.z, -150, 150);
+            resolveVehicleBody(c);
           } else {
-            resolveCircleAABB(c.mesh.position, c.radius);
+            resolveVehicleBody(c);
             // 汽車不能開進海裡
             if (!isLandAt(c.mesh.position.x, c.mesh.position.z)) {
               c.mesh.position.copy(prevPos);
@@ -5095,7 +5349,7 @@
             }
           }
           if (c.mesh.position.distanceTo(prevPos) < Math.abs(c.speed * dt) * 0.3) {
-            if (state.inCar === c && Math.abs(c.speed) > 6 && c.type !== 'boat' && c.type !== 'heli') damageCar(c, Math.round(Math.abs(c.speed) * 1.2)); // 撞击损耐久
+            if (state.inCar === c && Math.abs(c.speed) > 6) damageCar(c, Math.round(Math.abs(c.speed) * (c.type === 'boat' || c.type === 'heli' ? 2.2 : 1.2))); // 撞击损耐久(船/直升機撞建築碼頭也掉)
             const impactSpeed = Math.abs(c.speed);
             c.speed *= -0.4;
             playCrashSound(c, impactSpeed);
@@ -5108,14 +5362,16 @@
         // Car vs NPC physical collision & knockback
         for (const n of npcs) {
           if (n.dead) continue;
+          if (c.type === 'heli' && c.alt > 2.2) continue;
           const dx = n.mesh.position.x - c.mesh.position.x;
           const dz = n.mesh.position.z - c.mesh.position.z;
           const dist = Math.hypot(dx, dz) || 0.01;
-          if (dist < c.npcDist) {
+          if (dist < c.hl + 1.2) {
             const nx = dx / dist, nz = dz / dist;
-            n.mesh.position.x = c.mesh.position.x + nx * (c.npcDist + 0.05);
-            n.mesh.position.z = c.mesh.position.z + nz * (c.npcDist + 0.05);
-            if (c.type !== 'bicycle' && Math.abs(c.speed) >= 3.5) {
+            const beforePush = n.mesh.position.clone();
+            const pushedOut = pushPersonOutOfVehicle(n.mesh.position, c, 0.45);
+            if (pushedOut > 0 && !isLandAt(n.mesh.position.x, n.mesh.position.z)) n.mesh.position.copy(beforePush); // 不把人推下海
+            if (pushedOut > 0 && c.type !== 'bicycle' && c.type !== 'boat' && Math.abs(c.speed) >= 3.5) {
               // 直接撞死,不再推着走
               damageNPC(n, 999, new THREE.Vector3(nx, 0, nz));
               playCrashSound(c, Math.abs(c.speed));
@@ -5126,14 +5382,10 @@
 
         // Car vs On-Foot Player collision
         if (!state.inCar) {
-          const dx = state.playerPos.x - c.mesh.position.x;
-          const dz = state.playerPos.z - c.mesh.position.z;
-          const dist = Math.hypot(dx, dz) || 0.01;
-          if (dist < c.radius + 0.3) {
-            const nx = dx / dist, nz = dz / dist;
-            state.playerPos.x = c.mesh.position.x + nx * (c.radius + 0.35);
-            state.playerPos.z = c.mesh.position.z + nz * (c.radius + 0.35);
-            if (c.type !== 'bicycle' && Math.abs(c.speed) >= 3.5) {
+          const dist = Math.hypot(state.playerPos.x - c.mesh.position.x, state.playerPos.z - c.mesh.position.z);
+          if (dist < c.hl + 1.2 && Math.abs(state.playerPos.y - (c.type === 'heli' ? c.alt : 0)) < 2.4) {
+            const pushedOut = pushPersonOutOfVehicle(state.playerPos, c, 0.5);
+            if (pushedOut > 0 && c.type !== 'bicycle' && c.type !== 'boat' && Math.abs(c.speed) >= 3.5) {
               // 直接撞死(警车追人时近距离速度为 5,旧阈值 6 永远触发不了,只会推着走)
               takeDamage(999, c.isPolice ? '被警车直接撞死' : '被行驶中的车辆直接撞死');
               playCrashSound(c, Math.abs(c.speed));
@@ -5173,6 +5425,7 @@
     function updateNPCs(dt) {
       for (const n of npcs) {
         if (n.dead) continue;
+        const npcStart = n.mesh.position.clone();
         const distToPlayer = n.mesh.position.distanceTo(state.playerPos);
 
         if (n.isGang) {
@@ -5241,8 +5494,18 @@
         }
 
         const before = n.mesh.position.clone();
-        resolveCircleAABB(n.mesh.position, 0.45);
+        resolveCircleAABB(n.mesh.position, 0.45, 0);
         if (n.mesh.position.distanceTo(before) > 0.02) n.yaw += Math.PI * 0.75;
+        // 水上不能有人:進水域/出活動區就退回並轉身
+        const np = n.mesh.position;
+        const outOfZone = !isLandAt(np.x, np.z) ||
+          (n.zone !== 'island' && np.x > 120) ||
+          (n.zone === 'island' && (np.x < 248 || np.x > 324 || np.z < -12 || np.z > 66));
+        if (outOfZone) {
+          np.x = npcStart.x; np.z = npcStart.z;
+          n.yaw += Math.PI * (0.8 + Math.random() * 0.4);
+        }
+        np.y = terrainHeightAt(np.x, np.z);
 
         n.mesh.rotation.y = n.yaw;
         if (n.hitFlash > 0) {
@@ -5434,6 +5697,7 @@
       drawEdgePoint(GARAGE_POS.x, GARAGE_POS.z, '#22d3ee', false); // 車庫
       drawEdgePoint(DOCK.x, DOCK.z, '#38bdf8', true); // 碼頭
       drawEdgePoint(ISLAND.x, ISLAND.z, '#4ade80', true); // 人工島
+      for (const def of enterables) drawEdgePoint(def.door.x, def.door.z, '#f472b6', false); // 可進入大樓
       // North indicator
       const nx = cx + Math.sin(state.camYaw) * 61, ny = cy - Math.cos(state.camYaw) * 61;
       ctx.fillStyle = 'rgba(8,10,14,0.72)'; ctx.beginPath(); ctx.arc(nx, ny, 10, 0, Math.PI * 2); ctx.fill();
@@ -5599,6 +5863,7 @@
       icon(GARAGE_POS.x, GARAGE_POS.z, '#22d3ee', 'P'); // 車庫 GARAGE
       icon(DOCK.x, DOCK.z, '#38bdf8', '⚓'); // 碼頭買船
       icon(ISLAND.x, 40, '#4ade80', '島'); // 人工島
+      for (const def of enterables) icon(def.door.x, def.door.z, '#f472b6', '門'); // 可進入大樓
       const policePt = getDistrictCenter('油麻地警署總部');
       icon(policePt.x, policePt.z, '#38bdf8', '★');
       if (!state.storyDone && STORY_MISSIONS[state.missionIdx] && STORY_MISSIONS[state.missionIdx].type !== 'kills') {
@@ -6666,6 +6931,7 @@
         state.playerPos.set(27, 0, 27);
         state.playerVelY = 0;
         state.onGround = true;
+        state.insideName = null;
         resetViewAndControls();
         playerMesh.position.copy(state.playerPos);
         playerMesh.rotation.set(0, 0, 0);
@@ -6709,6 +6975,7 @@
           state.playerPos.set(27, 0, 27);
           state.playerVelY = 0;
           state.onGround = true;
+          state.insideName = null;
           resetViewAndControls();
           playerMesh.position.copy(state.playerPos);
           playerMesh.rotation.set(0, 0, 0);
