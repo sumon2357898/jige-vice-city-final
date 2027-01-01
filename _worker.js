@@ -48,7 +48,7 @@ async function ensureSchema(env) {
     try { await env.DB.prepare(`ALTER TABLE presence ADD COLUMN ${col}`).run(); } catch {}
   }
   // 现金服务器存档 + 兑换码 527788(无敌解锁,每账号一次)
-  for (const col of ["cash INTEGER NOT NULL DEFAULT 500", "god_unlocked INTEGER NOT NULL DEFAULT 0", "redeemed INTEGER NOT NULL DEFAULT 0"]) {
+  for (const col of ["cash INTEGER NOT NULL DEFAULT 500", "god_unlocked INTEGER NOT NULL DEFAULT 0", "redeemed INTEGER NOT NULL DEFAULT 0", "mission_idx INTEGER NOT NULL DEFAULT 0", "story_done INTEGER NOT NULL DEFAULT 0"]) {
     try { await env.DB.prepare(`ALTER TABLE users ADD COLUMN ${col}`).run(); } catch {}
   }
   schemaReady = true;
@@ -91,10 +91,10 @@ async function currentUser(request, env) {
   const token = readCookie(request, COOKIE);
   if (!token) return null;
   const row = await env.DB.prepare(
-    "SELECT u.id, u.username, u.cash, u.god_unlocked, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?"
+    "SELECT u.id, u.username, u.cash, u.god_unlocked, u.mission_idx, u.story_done, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?"
   ).bind(token).first();
   if (!row || row.expires_at < Date.now()) return null;
-  return { id: row.id, username: row.username, cash: row.cash, godUnlocked: !!row.god_unlocked };
+  return { id: row.id, username: row.username, cash: row.cash, godUnlocked: !!row.god_unlocked, missionIdx: row.mission_idx || 0, storyDone: !!row.story_done };
 }
 
 async function startSession(env, userId) {
@@ -163,20 +163,20 @@ export default {
         return err("这个用户名已被注册，换一个或直接登录", 409);
       }
       const token = await startSession(env, r.meta.last_row_id);
-      return json({ ok: true, user: { id: r.meta.last_row_id, username, cash: 500, godUnlocked: false } }, 200,
+      return json({ ok: true, user: { id: r.meta.last_row_id, username, cash: 500, godUnlocked: false, missionIdx: 0, storyDone: false } }, 200,
         { "set-cookie": sessionCookie(token) });
     }
 
     if (path === "/api/login" && method === "POST") {
       const username = String(body.username || "").trim();
       const password = String(body.password || "");
-      const u = await env.DB.prepare("SELECT id, username, pass_hash, salt, cash, god_unlocked FROM users WHERE username = ?")
+      const u = await env.DB.prepare("SELECT id, username, pass_hash, salt, cash, god_unlocked, mission_idx, story_done FROM users WHERE username = ?")
         .bind(username).first();
       if (!u || (await sha256Hex(u.salt + ":" + password)) !== u.pass_hash) {
         return err("用户名或密码不对", 401);
       }
       const token = await startSession(env, u.id);
-      return json({ ok: true, user: { id: u.id, username: u.username, cash: u.cash, godUnlocked: !!u.god_unlocked } }, 200,
+      return json({ ok: true, user: { id: u.id, username: u.username, cash: u.cash, godUnlocked: !!u.god_unlocked, missionIdx: u.mission_idx || 0, storyDone: !!u.story_done } }, 200,
         { "set-cookie": sessionCookie(token) });
     }
 
@@ -216,6 +216,20 @@ export default {
       ).bind(delta, me.id).run();
       const u = await env.DB.prepare("SELECT cash FROM users WHERE id = ?").bind(me.id).first();
       return json({ ok: true, cash: u.cash });
+    }
+
+    if (path === "/api/story" && method === "POST") {
+      // 剧情存档:每账号一份 missionIdx/storyDone;reset 回第一章(现金/无敌不受影响)
+      const me = await currentUser(request, env);
+      if (!me) return err("请先登录", 401);
+      if (body.reset) {
+        await env.DB.prepare("UPDATE users SET mission_idx = 0, story_done = 0 WHERE id = ?").bind(me.id).run();
+        return json({ ok: true, missionIdx: 0, storyDone: false });
+      }
+      const idx = Math.max(0, Math.min(30, Math.round(num(body.missionIdx))));
+      const done = body.storyDone ? 1 : 0;
+      await env.DB.prepare("UPDATE users SET mission_idx = ?, story_done = ? WHERE id = ?").bind(idx, done, me.id).run();
+      return json({ ok: true, missionIdx: idx, storyDone: !!done });
     }
 
     if (path === "/api/leave" && method === "POST") {

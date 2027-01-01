@@ -572,6 +572,8 @@
             </div>
             <div id="home-redeem-msg" class="redeem-msg" style="margin-bottom:0; margin-top:5px;"></div>
           </div>
+          <div style="font-size:14px; color:#fbbf24; font-weight:800; margin-bottom:10px;">📖 剧情存档：<span id="account-story">第一章</span></div>
+          <button id="btn-reset-story" class="account-btn ghost" type="button">重置剧情存档（回第一章）</button>
           <button id="btn-toggle-controls" class="secondary-btn" type="button">操作说明 / CONTROLS ▾</button>
           <div id="cover-controls-grid" class="controls-grid" style="display:none; margin-top:10px; margin-bottom:0;">
             <div class="ctrl-item"><span>W A S D</span> 移动 / 駕駛</div>
@@ -741,6 +743,11 @@
       engineNodes: null, // { oscA, oscB, noise, filter, gain }
       engineType: 'car',
       sirenNodes: null,  // { osc, gain }
+      // 新年 BGM 开关:元旦应景,之后想换回把 true 改 false 即可
+      NEW_YEAR_BGM: true,
+      bgmTimer: null,
+      bgmStep: 0,
+      bgmNextTime: 0,
       init() {
         if (this.ctx) {
           if (this.ctx.state === 'suspended') this.ctx.resume();
@@ -784,6 +791,50 @@
         for (let i = 0; i < nLen; i++) nd[i] = Math.random() * 2 - 1;
         this._buildEngine();
         this._buildSiren();
+        if (this.NEW_YEAR_BGM) this._startBGM();
+      },
+      // 原创新年 BGM:五声音阶(C D E G A)欢快旋律 + 铃铛 + 锣鼓点,WebAudio 合成循环
+      _startBGM() {
+        if (this.bgmTimer) return;
+        const NOTE = { C4:261.63, D4:293.66, E4:329.63, G4:392.00, A4:440.00, C5:523.25, D5:587.33, E5:659.25, G5:783.99, A5:880.00, C6:1046.50 };
+        // 32 步原创旋律(每步八分音符,132 BPM),0 = 休止
+        const MELODY = ['E5','G5','A5','G5','E5','D5','E5',0,'C5','D5','E5','G5','A5','G5','E5','D5',
+                        'E5','G5','A5','C6','A5','G5','E5','D5','C5','D5','E5','D5','C5',0,'C5',0];
+        const BASS = ['C4',0,'G4',0,'A4',0,'G4',0,'C4',0,'G4',0,'A4',0,'E4',0,
+                      'C4',0,'G4',0,'A4',0,'G4',0,'C4',0,'G4',0,'C4',0,'C4',0];
+        const stepDur = 60 / 132 / 2;
+        this.bgmNextTime = this.ctx.currentTime + 0.1;
+        const schedule = () => {
+          if (!this.ctx) return;
+          while (this.bgmNextTime < this.ctx.currentTime + 0.35) {
+            const i = this.bgmStep % 32;
+            const delay = Math.max(0, this.bgmNextTime - this.ctx.currentTime);
+            if (!this.muted) {
+              const m = MELODY[i];
+              if (m) {
+                // 拨弦感:三角波 + 高八度泛音
+                this._tone({ type: 'triangle', f0: NOTE[m], dur: 0.32, gain: 0.055, delay, verb: 0.15 });
+                this._tone({ type: 'sine', f0: NOTE[m] * 2, dur: 0.18, gain: 0.016, delay });
+              }
+              const b = BASS[i];
+              if (b) this._tone({ type: 'sine', f0: NOTE[b] / 2, dur: 0.4, gain: 0.05, delay });
+              // 锣鼓:每小节头一记低鼓+锣,中间小鼓点缀
+              if (i % 8 === 0) {
+                this._tone({ f0: 120, f1: 55, dur: 0.35, gain: 0.14, delay });
+                this._noise({ dur: 0.5, type: 'bandpass', freq: 900, q: 1.2, gain: 0.035, delay, verb: 0.4 });
+              } else if (i % 4 === 2) {
+                this._noise({ dur: 0.06, type: 'bandpass', freq: 2600, q: 2, gain: 0.03, delay });
+              }
+              // 铃铛:每拍轻响
+              if (i % 2 === 0) this._tone({ f0: 2637, dur: 0.22, gain: 0.012, delay });
+            }
+            this.bgmStep++;
+            this.bgmNextTime += stepDur;
+          }
+        };
+        schedule();
+        this.bgmTimer = setInterval(schedule, 120);
+        window.__bgmState = () => ({ on: this.NEW_YEAR_BGM, step: this.bgmStep, timer: !!this.bgmTimer, ctxState: this.ctx && this.ctx.state });
       },
       _ready() { return !this.muted && !!this.ctx; },
       // Filtered noise burst with exponential decay.
@@ -1473,57 +1524,61 @@
       return d ? d.name : '龍城大道';
     }
 
+    // 主線 11 關:類型輪換(步行/駕車/清場/伏擊/逃亡/限時/守點/護送/反撲/守碼頭/最終對決),難度階梯上升
     const STORY_MISSIONS = [
-      {
-        chapter: '主線劇情 · 第一章',
-        title: '初來報到 · 熟悉街區',
+      { chapter: '主線劇情 · 第一章', title: '初來報到 · 熟悉街區', type: 'goto', reward: 1200,
+        targetDistrict: '士林夜市美食街', target: { x: -4, z: 27 },
         story: '「阿輝，歡迎來到龍城！」堂口大佬鬼哥在維多利亞中央公園招呼你：「先別急著惹事，現在條子還沒盯上你。徒步走去隔壁的【士林夜市美食街】找阿明拿第一筆活動經費吧！」',
-        objective: '步行前往【士林夜市美食街】金色光柱處',
-        type: 'goto',
-        targetDistrict: '士林夜市美食街',
-        target: { x: -4, z: 27 },
-        reward: 1200
-      },
-      {
-        chapter: '主線劇情 · 第二章',
-        title: '街頭試駕 · 跑車送貨',
+        objective: '步行前往【士林夜市美食街】金色光柱處' },
+      { chapter: '主線劇情 · 第二章', title: '街頭試駕 · 跑車送貨', type: 'goto_car', reward: 2000,
+        targetDistrict: '旺角霓虹街', target: { x: -4, z: -81 },
         story: '阿明把車鑰匙丟給你：「幹得不錯！公園旁邊停了幾輛好車，按 [F] 上車試試手感，開去【旺角霓虹街】把這批貨送到！」（本階段尚無警察巡邏）',
-        objective: '駕駛任意車輛前往【旺角霓虹街】金色光柱處',
-        type: 'goto_car',
-        targetDistrict: '旺角霓虹街',
-        target: { x: -4, z: -81 },
-        reward: 2000
-      },
-      {
-        chapter: '主線劇情 · 第三章',
-        title: '銅鑼灣的挑釁',
-        story: '鬼哥打電話來罵人：「靠北喔！黑龍會的小弟跑到街上砸場子，還嗆聲說我們沒人！帶好傢伙，教訓 3 個不長眼的街頭目標立威！」',
-        objective: '使用武器擊倒 3 名街頭目標',
-        type: 'kills',
-        targetCount: 3,
-        targetDistrict: '銅鑼灣掃貨區',
-        reward: 3500
-      },
-      {
-        chapter: '主線劇情 · 第四章',
-        title: '條子大追殺',
+        objective: '駕駛任意車輛前往【旺角霓虹街】金色光柱處' },
+      { chapter: '主線劇情 · 第三章', title: '銅鑼灣的挑釁', type: 'kills', reward: 3500, targetCount: 3,
+        targetDistrict: '銅鑼灣掃貨區', target: { x: 58, z: -27 },
+        enemies: { count: 3, hp: 60, dmg: 5, hit: 0.16, interval: 2.6, speed: 5.2 },
+        story: '鬼哥打電話來罵人：「靠北喔！黑龍會的小弟跑到街上砸場子，還嗆聲說我們沒人！去【銅鑼灣掃貨區】教訓 3 個不長眼的黑龍會槍手立威！」',
+        objective: '前往【銅鑼灣掃貨區】擊倒 3 名黑龍會槍手' },
+      { chapter: '主線劇情 · 第四章', title: '夜市伏擊', type: 'kills', reward: 4500, targetCount: 4,
+        targetDistrict: '士林夜市美食街', target: { x: -4, z: 27 },
+        enemies: { count: 4, hp: 75, dmg: 6, hit: 0.18, interval: 2.4, speed: 5.6 },
+        story: '阿明在夜市被黑龍會堵了：「輝哥救命！他們帶了槍！」鬼哥沉聲道：「這是衝著我們來的伏擊。殺回【士林夜市美食街】，把 4 個伏兵全清掉，別讓阿明出事！」',
+        objective: '殺回【士林夜市美食街】擊倒 4 名伏擊槍手' },
+      { chapter: '主線劇情 · 第五章', title: '條子大追殺', type: 'goto', reward: 6000, wanted: 2,
+        targetDistrict: '蘭桂坊微醺巷', target: { x: -4, z: 81 },
         story: '「走鬼啊！」動靜鬧太大，油麻地警署正式出動警車與巡警封鎖全城！趕快飆車甩開追捕，前往【蘭桂坊微醺巷】的暗門避風頭！',
-        objective: '躲避警方追捕並前往【蘭桂坊微醺巷】金色光柱',
-        type: 'goto',
-        targetDistrict: '蘭桂坊微醺巷',
-        target: { x: -4, z: 81 },
-        reward: 6000
-      },
-      {
-        chapter: '主線劇情 · 最終章',
-        title: '龍城新話事人',
-        story: '黑白兩道都已經記住你的名字！鬼哥笑著說：「最後一程，風風光光前往【信義財經中心】參加慶功宴，從今以後你就是龍城的話事人！」',
-        objective: '前往【信義財經中心】完成主線登頂',
-        type: 'goto',
-        targetDistrict: '信義財經中心',
-        target: { x: 58, z: -81 },
-        reward: 20000
-      }
+        objective: '躲避警方追捕並前往【蘭桂坊微醺巷】金色光柱' },
+      { chapter: '主線劇情 · 第六章', title: '限時送貨', type: 'timed_car', reward: 7000, timeLimit: 100, wanted: 1,
+        targetDistrict: '深水埗鴨寮街', target: { x: -54, z: 81 },
+        enemies: { count: 2, hp: 85, dmg: 7, hit: 0.20, interval: 2.3, speed: 5.8 },
+        story: '避風頭的暗門老闆開價了：「這箱貨 100 秒內送到【深水埗鴨寮街】，遲到一秒都不收。黑龍會的人在那邊蹲點，你自己小心。」鬼哥拍拍你：「這單成了，堂口就認你。」',
+        objective: '100 秒內駕車把貨送到【深水埗鴨寮街】光柱處' },
+      { chapter: '主線劇情 · 第七章', title: '守住堂口', type: 'defend', reward: 9000, waves: [3, 4],
+        targetDistrict: '艋舺老街堂口', target: { x: -58, z: 27 },
+        enemies: { hp: 95, dmg: 8, hit: 0.21, interval: 2.2, speed: 6.0 },
+        story: '黑龍會放話今晚踏平堂口。鬼哥把堂口鑰匙交給你：「阿輝，我帶人去談判，家裡交給你。守住【艋舺老街堂口】，他們會來兩波，別退一步！」',
+        objective: '守住【艋舺老街堂口】，打退黑龍會兩波進攻' },
+      { chapter: '主線劇情 · 第八章', title: '阿明的抉擇', type: 'escort', reward: 10000, timeLimit: 110, wanted: 2,
+        targetDistrict: '油麻地警署總部', target: { x: 58, z: 27 },
+        enemies: { count: 4, hp: 105, dmg: 9, hit: 0.22, interval: 2.1, speed: 6.2 },
+        story: '阿明紅著眼找你：「黑龍會抓了我妹，逼我出賣堂口……我沒答應。輝哥，開車護送我去【油麻地警署總部】附近的線人那裡換人，路上他們一定攔車！」',
+        objective: '駕車護送阿明前往【油麻地警署總部】光柱處（小心攔截）' },
+      { chapter: '主線劇情 · 第九章', title: '黑龍會反撲', type: 'kills', reward: 13000, targetCount: 6, wanted: 2,
+        targetDistrict: '西門町潮流廣場', target: { x: 4, z: -27 },
+        enemies: { count: 6, hp: 115, dmg: 10, hit: 0.24, interval: 2.0, speed: 6.4 },
+        story: '人換回來了，黑龍會惱羞成怒，派精銳殺進【西門町潮流廣場】。鬼哥冷笑：「來得好。阿輝，這次不用留手，6 個精銳，一個都別放走。」',
+        objective: '在【西門町潮流廣場】擊倒 6 名黑龍會精銳' },
+      { chapter: '主線劇情 · 第十章', title: '碼頭決戰前夜', type: 'defend', reward: 16000, waves: [4, 5], wanted: 3,
+        targetDistrict: '高雄愛河碼頭區', target: { x: 58, z: 81 },
+        enemies: { hp: 130, dmg: 11, hit: 0.26, interval: 1.9, speed: 6.6 },
+        story: '決戰前夜，黑龍會想先燒掉碼頭倉庫斷我們後路。阿明主動請纓跟你守夜：「輝哥，上次你救我妹，這次換我陪你守到底！」守住【高雄愛河碼頭區】，兩波死士，撐過去！',
+        objective: '守住【高雄愛河碼頭區】倉庫，打退兩波死士' },
+      { chapter: '主線劇情 · 最終章', title: '龍城新話事人', type: 'boss', reward: 30000, targetCount: 4, wanted: 3,
+        targetDistrict: '信義財經中心', target: { x: 58, z: -81 },
+        enemies: { count: 3, hp: 120, dmg: 11, hit: 0.26, interval: 1.9, speed: 6.6 },
+        boss: { hp: 340, dmg: 13, hit: 0.28, interval: 1.7, speed: 6.8 },
+        story: '黑龍會會長黑龍親自坐鎮【信義財經中心】，放話要你的命。鬼哥把堂口令牌塞給你：「打贏他，龍城就是你的。阿輝，去吧，風風光光的。」',
+        objective: '前往【信義財經中心】擊敗黑龍與他的 3 名護衛' }
     ];
 
     const WEAPONS = [
@@ -1545,6 +1600,10 @@
       godMode: false,
       missionIdx: 0,
       missionKills: 0,
+      missionTimer: 0,
+      missionWave: 0,
+      missionActive: false,
+      missionEscortSpawned: false,
       storyDone: false,
       currentDistrict: '維多利亞中央公園',
       hp: 100,
@@ -3631,10 +3690,6 @@
         return;
       }
       const m = STORY_MISSIONS[state.missionIdx];
-      if (m.type === 'kills') {
-        gpsRoute = [];
-        return;
-      }
       const targetPt = getMissionTarget(m);
       gpsRoute = computeGPSRoute(state.playerPos, targetPt);
 
@@ -3790,7 +3845,7 @@
       const m = STORY_MISSIONS[state.missionIdx];
       const pt = getMissionTarget(m);
       missionBeacon.position.set(pt.x, 14, pt.z);
-      missionBeacon.visible = m.type !== 'kills';
+      missionBeacon.visible = true;
       refreshGPSNavigation();
     }
 
@@ -3809,26 +3864,140 @@
       document.getElementById('story-modal').style.display = 'flex';
     }
 
+    // ---- 剧情任务引擎:敌人生成/波次/限时/失败重试/存档 ----
+    function spawnGangEnemy(x, z, cfg, isBoss) {
+      const res = buildHumanoid(isBoss ? 0x111111 : 0x7f1d1d, 0x1f2937, true, false, false);
+      if (isBoss) res.group.scale.setScalar(1.18);
+      res.group.position.set(THREE.MathUtils.clamp(x, -WORLD_LIMIT, WORLD_LIMIT), 0, THREE.MathUtils.clamp(z, -WORLD_LIMIT, WORLD_LIMIT));
+      resolveCircleAABB(res.group.position, 0.45);
+      scene.add(res.group);
+      npcs.push({
+        isPolice: false, isGang: true, isBoss: !!isBoss, missionEnemy: true,
+        mesh: res.group, limbs: res,
+        hp: cfg.hp, maxHp: cfg.hp, dmg: cfg.dmg, hitChance: cfg.hit, shootInterval: cfg.interval,
+        yaw: Math.random() * Math.PI * 2, speed: cfg.speed,
+        walkPhase: Math.random() * 6, turnTimer: 2,
+        shootCooldown: 1.2 + Math.random(), fleeing: false, hitFlash: 0, dead: false
+      });
+    }
+    function clearMissionEnemies() {
+      for (let i = npcs.length - 1; i >= 0; i--) {
+        if (npcs[i].missionEnemy) { scene.remove(npcs[i].mesh); npcs.splice(i, 1); }
+      }
+    }
+    function spawnMissionWave(m, count) {
+      const pt = getMissionTarget(m);
+      for (let i = 0; i < count; i++) {
+        const ang = (i / Math.max(1, count)) * Math.PI * 2 + Math.random() * 0.6;
+        const r = 12 + Math.random() * 7;
+        spawnGangEnemy(pt.x + Math.sin(ang) * r, pt.z + Math.cos(ang) * r, m.enemies, false);
+      }
+    }
+    function setupMission() {
+      if (state.gameMode !== 'story' || state.storyDone || state.missionIdx >= STORY_MISSIONS.length) return;
+      const m = STORY_MISSIONS[state.missionIdx];
+      clearMissionEnemies();
+      state.missionKills = 0;
+      state.missionWave = 0;
+      state.missionTimer = m.timeLimit || 0;
+      state.missionEscortSpawned = false;
+      state.missionActive = true;
+      if (m.wanted) {
+        state.wanted = Math.max(state.wanted, m.wanted);
+        state.wantedTimer = 12;
+        if (npcs.filter(n => n.isPolice && !n.dead).length === 0) {
+          for (let i = 0; i < 4; i++) spawnSingleNPC(true);
+          addCar(54, -54, Math.PI, '警車', 0x111827, 30, true, false, true);
+        }
+      }
+      if (m.type === 'kills') spawnMissionWave(m, m.enemies.count);
+      else if (m.type === 'defend') { spawnMissionWave(m, m.waves[0]); showToast('⚔️ 第一波進攻來了！'); }
+      else if (m.type === 'boss') {
+        spawnMissionWave(m, m.enemies.count);
+        const pt = getMissionTarget(m);
+        spawnGangEnemy(pt.x + 3, pt.z + 3, m.boss, true);
+        showToast('🐉 黑龍現身！小心他的火力！');
+      } else if (m.type === 'timed_car') spawnMissionWave(m, m.enemies.count);
+      else if (m.type === 'escort') {
+        for (let i = 0; i < 2; i++) spawnGangEnemy(state.playerPos.x + (i ? 14 : -14), state.playerPos.z + 10, m.enemies, false);
+      }
+      updateMissionBeacon();
+      updateHUD();
+    }
+    function failMission(reason) {
+      if (!state.missionActive) return;
+      state.missionActive = false;
+      clearMissionEnemies();
+      state.missionKills = 0;
+      state.missionWave = 0;
+      showToast('❌ ' + reason + '，重新挑戰本關！');
+      updateHUD();
+      setTimeout(() => { if (state.gameMode === 'story' && !state.storyDone && !state.wasted) openStoryModal(); }, 1200);
+    }
+    function missionKillTotal(m) {
+      if (m.type === 'defend') return m.waves.reduce((a, b) => a + b, 0);
+      return m.targetCount || 0;
+    }
+    function onMissionEnemyKilled() {
+      const m = STORY_MISSIONS[state.missionIdx];
+      if (!m || !state.missionActive) return;
+      state.missionKills++;
+      updateHUD();
+      if (m.type === 'defend') {
+        const alive = npcs.filter(n => n.missionEnemy && !n.dead).length;
+        if (alive === 0) {
+          if (state.missionWave < m.waves.length - 1) {
+            state.missionWave++;
+            showToast('⚔️ 第 ' + (state.missionWave + 1) + ' 波進攻來了！');
+            spawnMissionWave(m, m.waves[state.missionWave]);
+            updateHUD();
+          } else advanceMission();
+        }
+      } else if (m.type === 'kills' || m.type === 'boss') {
+        if (state.missionKills >= missionKillTotal(m)) advanceMission();
+      }
+    }
+    function updateStoryMission(dt) {
+      if (state.gameMode !== 'story' || state.storyDone || !state.missionActive) return;
+      const m = STORY_MISSIONS[state.missionIdx];
+      if (!m) return;
+      if (m.timeLimit) {
+        state.missionTimer -= dt;
+        if (state.missionTimer <= 0) { failMission('時間到，貨沒送到'); return; }
+        if (Math.ceil(state.missionTimer) !== updateStoryMission._lastSec) {
+          updateStoryMission._lastSec = Math.ceil(state.missionTimer);
+          updateHUD();
+        }
+      }
+      const pt = getMissionTarget(m);
+      const dist = Math.hypot(state.playerPos.x - pt.x, state.playerPos.z - pt.z);
+      if (m.type === 'escort' && !state.missionEscortSpawned && dist < 70) {
+        state.missionEscortSpawned = true;
+        showToast('⚠️ 黑龍會攔車了！');
+        for (let i = 0; i < 2; i++) spawnGangEnemy(pt.x + (i ? 12 : -12), pt.z + 8, m.enemies, false);
+      }
+      if (m.type === 'goto' || ((m.type === 'goto_car' || m.type === 'timed_car' || m.type === 'escort') && state.inCar)) {
+        if (dist < (m.type === 'goto' ? 7 : 9)) advanceMission();
+      }
+    }
+
     function advanceMission() {
       const m = STORY_MISSIONS[state.missionIdx];
+      state.missionActive = false;
+      clearMissionEnemies();
       state.cash += m.reward;
       AudioSys.playMission();
       showToast(`任務完成！獲得 $${m.reward}`);
       state.missionIdx++;
       state.missionKills = 0;
-      if (state.missionIdx === 3) {
-        // Chapter 4 unlocks police presence in the city!
-        addCar(54, -54, Math.PI, '警車', 0x111827, 30, true, false, true);
-        addCar(-54, -54, 0, '警車', 0x111827, 30, true, false, true);
-        for (let i = 0; i < 4; i++) spawnSingleNPC(true);
-        addWanted(2);
-      }
+      state.missionWave = 0;
       if (state.missionIdx >= STORY_MISSIONS.length) {
         state.storyDone = true;
         showToast('恭喜通關主線！稱號解鎖：龍城話事人');
       } else {
         setTimeout(() => openStoryModal(), 900);
       }
+      if (window.__saveStory) window.__saveStory();
       updateMissionBeacon();
       updateHUD();
     }
@@ -3843,7 +4012,9 @@
         n.mesh.position.z += hitDir.z * 0.55;
         resolveCircleAABB(n.mesh.position, 0.45);
       }
-      if (!n.isPolice) {
+      if (n.isGang) {
+        // 黑龍會槍手不逃跑,打到底
+      } else if (!n.isPolice) {
         n.fleeing = true;
         n.speed = 6.8;
         addWanted(0.18);
@@ -3852,25 +4023,29 @@
       }
       if (n.hp <= 0 && !n.dead) {
         n.dead = true;
-        if (!state.storyDone && STORY_MISSIONS[state.missionIdx].type === 'kills') {
-          state.missionKills++;
-          updateHUD();
-          if (state.missionKills >= STORY_MISSIONS[state.missionIdx].targetCount) {
-            advanceMission();
-          }
+        if (n.missionEnemy && !state.storyDone && state.gameMode === 'story') {
+          onMissionEnemyKilled();
         }
         n.mesh.rotation.x = Math.PI / 2;
         n.mesh.position.y = 0.25;
-        addWanted(n.isPolice ? 0.6 : 0.35);
+        if (!n.isGang) addWanted(n.isPolice ? 0.6 : 0.35);
         spawnPickup(n.mesh.position.x, n.mesh.position.z, 50 + Math.floor(Math.random() * 80));
         setTimeout(() => {
           scene.remove(n.mesh);
           const idx = npcs.indexOf(n);
           if (idx !== -1) npcs.splice(idx, 1);
-          if (!n.isPolice) spawnSingleNPC(false, 0x10b981);
+          if (!n.isPolice && !n.isGang) spawnSingleNPC(false, 0x10b981);
         }, 7000);
       }
     }
+
+    // 测试钩子(无头浏览器逐关实测用)
+    window.__npcs = npcs;
+    window.__cars = cars;
+    window.__damageNPC = damageNPC;
+    window.__setupMission = setupMission;
+    window.__missions = STORY_MISSIONS;
+    window.__takeDamage = takeDamage;
 
     function explodeCar(car) {
       if (car.dead) return;
@@ -3899,7 +4074,7 @@
 
     function addWanted(amount) {
       // No police wanted level during early tutorial chapters (Ch 1-3)
-      if (state.gameMode === 'story' && !state.storyDone && state.missionIdx < 3) return;
+      if (state.gameMode === 'story' && !state.storyDone && state.missionIdx < 4) return;
       const prev = Math.floor(state.wanted);
       // Sensitivity halved: crimes accumulate wanted much more slowly.
       state.wanted = Math.min(5, state.wanted + amount * 0.5);
@@ -4213,7 +4388,7 @@
           if (state.navMarker) refreshNavRoute();
           if (!state.storyDone) {
             const m = STORY_MISSIONS[state.missionIdx];
-            if (m.type !== 'kills') {
+            if (!m.timeLimit && m.type !== 'defend' && m.type !== 'kills' && m.type !== 'boss') {
               const pt = getMissionTarget(m);
               const dist = Math.round(Math.hypot(state.playerPos.x - pt.x, state.playerPos.z - pt.z));
               document.getElementById('mission-obj').textContent = `${m.objective}（距離 ${dist}m）`;
@@ -4225,15 +4400,7 @@
           state.currentDistrict = dName;
           showLocationBanner(dName);
         }
-        if (!state.storyDone) {
-          const m = STORY_MISSIONS[state.missionIdx];
-          if (m.type === 'goto' || (m.type === 'goto_car' && state.inCar)) {
-            const pt = getMissionTarget(m);
-            if (Math.hypot(state.playerPos.x - pt.x, state.playerPos.z - pt.z) < (m.type === 'goto_car' ? 9 : 7)) {
-              advanceMission();
-            }
-          }
-        }
+        updateStoryMission(dt);
       }
       if (state.mapOpen && state.pauseTab === 'map') drawFullMap();
       drawMinimap();
@@ -4578,7 +4745,28 @@
         if (n.dead) continue;
         const distToPlayer = n.mesh.position.distanceTo(state.playerPos);
 
-        if (n.isPolice && state.wanted >= 1) {
+        if (n.isGang) {
+          const toP = state.playerPos.clone().sub(n.mesh.position);
+          n.yaw = Math.atan2(toP.x, toP.z);
+          if (distToPlayer > 11) {
+            n.mesh.position.x += Math.sin(n.yaw) * n.speed * dt;
+            n.mesh.position.z += Math.cos(n.yaw) * n.speed * dt;
+            n.walkPhase += dt * 10;
+          } else {
+            n.walkPhase = 0;
+            n.shootCooldown -= dt;
+            if (n.shootCooldown <= 0 && distToPlayer < 30) {
+              n.shootCooldown = n.shootInterval * (0.85 + Math.random() * 0.3);
+              AudioSys.playShot(0);
+              const start = n.mesh.position.clone().add(new THREE.Vector3(0, 1.4, 0));
+              const end = state.playerPos.clone().add(new THREE.Vector3((Math.random()-0.5)*2.0, 1.1, (Math.random()-0.5)*2.0));
+              spawnTracer(start, end);
+              if (Math.random() < n.hitChance) {
+                takeDamage(state.inCar ? Math.ceil(n.dmg / 2) : n.dmg, n.isBoss ? '你倒在了黑龍的槍下' : '你倒在了黑龍會的槍下');
+              }
+            }
+          }
+        } else if (n.isPolice && state.wanted >= 1) {
           // Chase player
           const toP = state.playerPos.clone().sub(n.mesh.position);
           n.yaw = Math.atan2(toP.x, toP.z);
@@ -4608,7 +4796,7 @@
             n.yaw = Math.atan2(away.x, away.z);
           } else {
             n.fleeing = false;
-            n.speed = n.isPolice ? 3.0 : 2.6;
+            if (!n.isGang) n.speed = n.isPolice ? 3.0 : 2.6;
             n.turnTimer -= dt;
             if (n.turnTimer <= 0) {
               n.turnTimer = 2.5 + Math.random() * 4;
@@ -4638,7 +4826,7 @@
         n.limbs.kneeR.rotation.x = npcMoving ? 0.1 + Math.max(0, Math.sin(n.walkPhase + Math.PI - 0.9)) * 0.8 : 0.04;
         n.limbs.armL.rotation.x = -swing * 0.65;
         n.limbs.elbowL.rotation.x = npcMoving ? -0.4 - Math.max(0, -Math.sin(n.walkPhase)) * 0.4 : -0.2;
-        if (n.isPolice && state.wanted >= 1 && distToPlayer <= 14) {
+        if ((n.isGang || (n.isPolice && state.wanted >= 1)) && distToPlayer <= 14) {
           n.limbs.armR.rotation.x = -Math.PI * 0.38; // aim at player
           n.limbs.elbowR.rotation.x = -0.14;
         } else {
@@ -4834,7 +5022,7 @@
       } else {
         const m = STORY_MISSIONS[state.missionIdx];
         title.textContent = `${m.chapter}：${m.title}`;
-        document.getElementById('pause-mission-obj').textContent = m.type === 'kills' ? `${m.objective} (${state.missionKills}/${m.targetCount})` : m.objective;
+        document.getElementById('pause-mission-obj').textContent = (m.type === 'kills' || m.type === 'boss' || m.type === 'defend') ? `${m.objective} (${state.missionKills}/${missionKillTotal(m)})` : m.objective;
         document.getElementById('pause-mission-story').textContent = m.story;
       }
       const mins = Math.floor(state.gameTimeMinutes) % 1440;
@@ -5016,9 +5204,11 @@
       } else {
         const m = STORY_MISSIONS[state.missionIdx];
         document.getElementById('mission-title').textContent = `${m.chapter.split('·')[1].trim()}：${m.title.split('·')[0].trim()}`;
-        document.getElementById('mission-obj').textContent = m.type === 'kills'
-          ? `${m.objective} (${state.missionKills}/${m.targetCount})`
-          : m.objective;
+        let objText = m.objective;
+        if (m.type === 'kills' || m.type === 'boss') objText += ` (${state.missionKills}/${missionKillTotal(m)})`;
+        else if (m.type === 'defend') objText += `（第 ${state.missionWave + 1}/${m.waves.length} 波 · 已擊倒 ${state.missionKills}/${missionKillTotal(m)}）`;
+        if (m.timeLimit && state.missionActive) objText += ` ⏱ ${Math.max(0, Math.ceil(state.missionTimer))}s`;
+        document.getElementById('mission-obj').textContent = objText;
       }
     }
 
@@ -5261,6 +5451,10 @@
         if (cashEl) cashEl.textContent = state.cash.toLocaleString();
         const godEl = document.getElementById('account-god');
         if (godEl) godEl.textContent = accountUser.godUnlocked ? '⭐ 无敌已解锁' : '';
+        const storyEl = document.getElementById('account-story');
+        if (storyEl) storyEl.textContent = accountUser.storyDone
+          ? '已通关 👑 龙城话事人'
+          : ('第 ' + ((accountUser.missionIdx || 0) + 1) + ' / ' + STORY_MISSIONS.length + ' 关');
         updateHUD();
       }
       async function syncCash() {
@@ -5282,6 +5476,18 @@
         } catch (e) { /* 网络失败下轮重试 */ }
         cashSyncBusy = false;
       }
+      // 剧情存档:关卡完成时自动存服务器
+      window.__saveStory = async () => {
+        if (!accountUser) return;
+        accountUser.missionIdx = state.missionIdx;
+        accountUser.storyDone = state.storyDone;
+        try {
+          await fetch('/api/story', {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ missionIdx: state.missionIdx, storyDone: state.storyDone })
+          });
+        } catch (e) { /* 网络失败下次完成关卡再存 */ }
+      };
       setInterval(syncCash, 2000);
       window.addEventListener('beforeunload', () => {
         if (!accountUser || lastSyncedCash === null) return;
@@ -5344,12 +5550,31 @@
           document.getElementById('account-name').textContent = accountUser.username;
           document.getElementById('account-cash').textContent = state.cash.toLocaleString();
           document.getElementById('account-god').textContent = accountUser.godUnlocked ? '⭐ 无敌已解锁' : '';
+          applyAccountCash();
         }
         document.getElementById('account-panel-wrap').classList.add('open');
       });
       document.getElementById('btn-account-close').addEventListener('click', () => document.getElementById('account-panel-wrap').classList.remove('open'));
       document.getElementById('account-panel-wrap').addEventListener('click', (e) => { if (e.target.id === 'account-panel-wrap') e.currentTarget.classList.remove('open'); });
       document.getElementById('hot-back').addEventListener('click', () => showMenuScreen('auth'));
+      document.getElementById('btn-reset-story').addEventListener('click', async () => {
+        if (!accountUser) return;
+        if (!confirm('重置剧情存档回第一章？现金和无敌解锁不受影响。')) return;
+        try {
+          const r = await fetch('/api/story', {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ reset: true })
+          });
+          if (!r.ok) throw new Error('reset failed');
+          accountUser.missionIdx = 0;
+          accountUser.storyDone = false;
+          state.missionIdx = 0;
+          state.storyDone = false;
+          state.missionKills = 0;
+          applyAccountCash();
+          showToast('📖 剧情存档已重置回第一章');
+        } catch (e) { showToast('重置失败，检查网络后重试'); }
+      });
       document.getElementById('btn-account-logout').addEventListener('click', async () => {
         await syncCash();
         try { await fetch('/api/logout', { method: 'POST' }); } catch (e) {}
@@ -5634,6 +5859,8 @@
         state.paused = false;
         document.getElementById('start-modal').style.display = 'none';
         if (mode === 'free' || mode === 'online') {
+          state.missionActive = false;
+          clearMissionEnemies();
           state.storyDone = true;
           updateMissionBeacon();
           if (switchingToFree && npcs.filter(n => n.isPolice).length === 0) {
@@ -5643,10 +5870,16 @@
           if (mode === 'online') { startOnlinePresence(); showToast('已進入聯機模式 ONLINE'); }
           else showToast('已進入自由模式 FREE ROAM');
         } else {
-          state.storyDone = false;
-          if (firstStory) state.missionIdx = 0;
+          if (accountUser) {
+            state.missionIdx = Math.min(accountUser.missionIdx || 0, STORY_MISSIONS.length);
+            state.storyDone = !!accountUser.storyDone || state.missionIdx >= STORY_MISSIONS.length;
+          } else if (firstStory) {
+            state.missionIdx = 0;
+            state.storyDone = false;
+          }
           updateMissionBeacon();
-          if (firstStory) openStoryModal();
+          if (!state.storyDone) openStoryModal();
+          else showToast('👑 主線已全破，自由探索城市！');
         }
         updateHUD();
         showLocationBanner(state.currentDistrict);
@@ -5751,6 +5984,7 @@
       document.getElementById('btn-story-ok').addEventListener('click', () => {
         document.getElementById('story-modal').style.display = 'none';
         state.paused = false;
+        setupMission();
       });
       document.getElementById('btn-respawn').addEventListener('click', () => {
         state.hp = 100;
@@ -5762,6 +5996,13 @@
         document.getElementById('wasted-modal').style.display = 'none';
         updateHUD();
         showToast('已在中心公園草坪復活');
+        if (state.gameMode === 'story' && !state.storyDone) {
+          state.missionActive = false;
+          clearMissionEnemies();
+          state.missionKills = 0;
+          state.missionWave = 0;
+          setTimeout(() => openStoryModal(), 600);
+        }
       });
 
       // Touch Controls Toggle & Handlers
