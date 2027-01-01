@@ -54,7 +54,7 @@ async function ensureSchema(env) {
     try { await env.DB.prepare(`ALTER TABLE presence ADD COLUMN ${col}`).run(); } catch {}
   }
   // 现金服务器存档 + 兑换码 527788(无敌解锁,每账号一次)
-  for (const col of ["cash INTEGER NOT NULL DEFAULT 500", "god_unlocked INTEGER NOT NULL DEFAULT 0", "redeemed INTEGER NOT NULL DEFAULT 0", "mission_idx INTEGER NOT NULL DEFAULT 0", "story_done INTEGER NOT NULL DEFAULT 0", "fuel_cans INTEGER NOT NULL DEFAULT 0"]) {
+  for (const col of ["cash INTEGER NOT NULL DEFAULT 500", "god_unlocked INTEGER NOT NULL DEFAULT 0", "redeemed INTEGER NOT NULL DEFAULT 0", "mission_idx INTEGER NOT NULL DEFAULT 0", "story_done INTEGER NOT NULL DEFAULT 0", "fuel_cans INTEGER NOT NULL DEFAULT 0", "boat_owned INTEGER NOT NULL DEFAULT 0", "heli_owned INTEGER NOT NULL DEFAULT 0", "boat_fuel INTEGER NOT NULL DEFAULT 0", "heli_fuel INTEGER NOT NULL DEFAULT 0"]) {
     try { await env.DB.prepare(`ALTER TABLE users ADD COLUMN ${col}`).run(); } catch {}
   }
   schemaReady = true;
@@ -114,10 +114,10 @@ async function currentUser(request, env) {
   const token = readCookie(request, COOKIE);
   if (!token) return null;
   const row = await env.DB.prepare(
-    "SELECT u.id, u.username, u.cash, u.god_unlocked, u.mission_idx, u.story_done, u.fuel_cans, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?"
+    "SELECT u.id, u.username, u.cash, u.god_unlocked, u.mission_idx, u.story_done, u.fuel_cans, u.boat_owned, u.heli_owned, u.boat_fuel, u.heli_fuel, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?"
   ).bind(token).first();
   if (!row || row.expires_at < Date.now()) return null;
-  return { id: row.id, username: row.username, cash: row.cash, godUnlocked: !!row.god_unlocked, missionIdx: row.mission_idx || 0, storyDone: !!row.story_done, ownedCars: await ownedCarKeys(env, row.id), fuelCans: row.fuel_cans || 0 };
+  return { id: row.id, username: row.username, cash: row.cash, godUnlocked: !!row.god_unlocked, missionIdx: row.mission_idx || 0, storyDone: !!row.story_done, ownedCars: await ownedCarKeys(env, row.id), fuelCans: row.fuel_cans || 0, boatOwned: !!row.boat_owned, heliOwned: !!row.heli_owned, boatFuel: row.boat_fuel || 0, heliFuel: row.heli_fuel || 0 };
 }
 
 async function startSession(env, userId) {
@@ -133,7 +133,7 @@ function validUsername(name) {
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, num(v)));
-const CAR_TYPES = new Set(["sports", "sedan", "taxi", "police", "suv", "motorcycle", "bicycle"]);
+const CAR_TYPES = new Set(["sports", "sedan", "taxi", "police", "suv", "motorcycle", "bicycle", "boat", "heli"]);
 
 // 只收白名单事件并清洗数值,防止伪造离谱伤害/坐标
 function sanitizeEvent(raw) {
@@ -180,26 +180,26 @@ export default {
       const hash = await sha256Hex(salt + ":" + password);
       let r;
       try {
-        r = await env.DB.prepare("INSERT INTO users (username, pass_hash, salt) VALUES (?, ?, ?)")
+        r = await env.DB.prepare("INSERT INTO users (username, pass_hash, salt, cash) VALUES (?, ?, ?, 100000)")
           .bind(username, hash, salt).run();
       } catch {
         return err("这个用户名已被注册，换一个或直接登录", 409);
       }
       const token = await startSession(env, r.meta.last_row_id);
-      return json({ ok: true, user: { id: r.meta.last_row_id, username, cash: 500, godUnlocked: false, missionIdx: 0, storyDone: false, ownedCars: [], fuelCans: 0 } }, 200,
+      return json({ ok: true, user: { id: r.meta.last_row_id, username, cash: 100000, godUnlocked: false, missionIdx: 0, storyDone: false, ownedCars: [], fuelCans: 0, boatOwned: false, heliOwned: false, boatFuel: 0, heliFuel: 0 } }, 200,
         { "set-cookie": sessionCookie(token) });
     }
 
     if (path === "/api/login" && method === "POST") {
       const username = String(body.username || "").trim();
       const password = String(body.password || "");
-      const u = await env.DB.prepare("SELECT id, username, pass_hash, salt, cash, god_unlocked, mission_idx, story_done, fuel_cans FROM users WHERE username = ?")
+      const u = await env.DB.prepare("SELECT id, username, pass_hash, salt, cash, god_unlocked, mission_idx, story_done, fuel_cans, boat_owned, heli_owned, boat_fuel, heli_fuel FROM users WHERE username = ?")
         .bind(username).first();
       if (!u || (await sha256Hex(u.salt + ":" + password)) !== u.pass_hash) {
         return err("用户名或密码不对", 401);
       }
       const token = await startSession(env, u.id);
-      return json({ ok: true, user: { id: u.id, username: u.username, cash: u.cash, godUnlocked: !!u.god_unlocked, missionIdx: u.mission_idx || 0, storyDone: !!u.story_done, ownedCars: await ownedCarKeys(env, u.id), fuelCans: u.fuel_cans || 0 } }, 200,
+      return json({ ok: true, user: { id: u.id, username: u.username, cash: u.cash, godUnlocked: !!u.god_unlocked, missionIdx: u.mission_idx || 0, storyDone: !!u.story_done, ownedCars: await ownedCarKeys(env, u.id), fuelCans: u.fuel_cans || 0, boatOwned: !!u.boat_owned, heliOwned: !!u.heli_owned, boatFuel: u.boat_fuel || 0, heliFuel: u.heli_fuel || 0 } }, 200,
         { "set-cookie": sessionCookie(token) });
     }
 
@@ -221,9 +221,9 @@ export default {
       const me = await currentUser(request, env);
       if (!me) return err("请先登录再兑换", 401);
       if (String(body.code || "").trim() !== "527788") return err("兑换码无效，请检查后重试");
-      // 527788 永久有效、不限次数:每次兑换 +1000 万并保持无敌解锁
+      // 527788 永久有效、不限次数:每次兑换 +1 亿并保持无敌解锁
       await env.DB.prepare(
-        "UPDATE users SET cash = MIN(999999999, cash + 10000000), god_unlocked = 1, redeemed = 1 WHERE id = ?"
+        "UPDATE users SET cash = MIN(999999999, cash + 100000000), god_unlocked = 1, redeemed = 1 WHERE id = ?"
       ).bind(me.id).run();
       const u = await env.DB.prepare("SELECT cash FROM users WHERE id = ?").bind(me.id).first();
       return json({ ok: true, cash: u.cash, godUnlocked: true });
@@ -287,6 +287,57 @@ export default {
       return json({ ok: true, ownedCars: await ownedCarKeys(env, me.id) });
     }
 
+    if (path === "/api/buy-boat" && method === "POST") {
+      const me = await currentUser(request, env);
+      if (!me) return err("请先登录再买船", 401);
+      if (me.boatOwned) return err("你已经有船了，停在码头", 409);
+      if (me.cash < 30000000) return err("现金不足，船 $30,000,000，还差 $" + (30000000 - me.cash).toLocaleString());
+      await env.DB.prepare("UPDATE users SET cash = cash - 30000000, boat_owned = 1 WHERE id = ? AND cash >= 30000000 AND boat_owned = 0").bind(me.id).run();
+      const u = await env.DB.prepare("SELECT cash FROM users WHERE id = ?").bind(me.id).first();
+      return json({ ok: true, cash: u.cash, boatOwned: true });
+    }
+    if (path === "/api/buy-heli" && method === "POST") {
+      const me = await currentUser(request, env);
+      if (!me) return err("请先登录再买直升机", 401);
+      if (me.heliOwned) return err("你已经有直升机了，停在人工岛停机坪", 409);
+      if (me.cash < 100000000) return err("现金不足，直升机 $100,000,000，还差 $" + (100000000 - me.cash).toLocaleString());
+      await env.DB.prepare("UPDATE users SET cash = cash - 100000000, heli_owned = 1 WHERE id = ? AND cash >= 100000000 AND heli_owned = 0").bind(me.id).run();
+      const u = await env.DB.prepare("SELECT cash FROM users WHERE id = ?").bind(me.id).first();
+      return json({ ok: true, cash: u.cash, heliOwned: true });
+    }
+    if (path === "/api/buy-fuel-kind" && method === "POST") {
+      // 三类燃油独立库存:车油桶走 /api/buy-fuel($10,000);船燃油 $1,000,000;直升机燃油 $10,000,000
+      const me = await currentUser(request, env);
+      if (!me) return err("请先登录再买燃油", 401);
+      const kind = String(body.kind || "");
+      const conf = { boat: { col: "boat_fuel", price: 1000000 }, heli: { col: "heli_fuel", price: 10000000 } }[kind];
+      if (!conf) return err("燃油种类不存在");
+      if (me.cash < conf.price) return err("现金不足，还差 $" + (conf.price - me.cash).toLocaleString());
+      await env.DB.prepare(`UPDATE users SET cash = cash - ?, ${conf.col} = ${conf.col} + 1 WHERE id = ? AND cash >= ?`).bind(conf.price, me.id, conf.price).run();
+      const u = await env.DB.prepare("SELECT cash, boat_fuel, heli_fuel FROM users WHERE id = ?").bind(me.id).first();
+      return json({ ok: true, cash: u.cash, boatFuel: u.boat_fuel, heliFuel: u.heli_fuel });
+    }
+    if (path === "/api/use-fuel-kind" && method === "POST") {
+      const me = await currentUser(request, env);
+      if (!me) return err("请先登录", 401);
+      const kind = String(body.kind || "");
+      const conf = { boat: { col: "boat_fuel", have: me.boatFuel }, heli: { col: "heli_fuel", have: me.heliFuel } }[kind];
+      if (!conf) return err("燃油种类不存在");
+      if (!conf.have) return err("没有这种燃油了，去黑市商店或码头买");
+      await env.DB.prepare(`UPDATE users SET ${conf.col} = ${conf.col} - 1 WHERE id = ? AND ${conf.col} > 0`).bind(me.id).run();
+      const u = await env.DB.prepare("SELECT boat_fuel, heli_fuel FROM users WHERE id = ?").bind(me.id).first();
+      return json({ ok: true, boatFuel: u.boat_fuel, heliFuel: u.heli_fuel });
+    }
+    if (path === "/api/lose-vehicle" && method === "POST") {
+      // 船/直升机爆炸:移除所有权,想再开重新买
+      const me = await currentUser(request, env);
+      if (!me) return err("请先登录", 401);
+      const kind = String(body.kind || "");
+      if (kind === "boat") await env.DB.prepare("UPDATE users SET boat_owned = 0 WHERE id = ?").bind(me.id).run();
+      else if (kind === "heli") await env.DB.prepare("UPDATE users SET heli_owned = 0 WHERE id = ?").bind(me.id).run();
+      else return err("载具不存在");
+      return json({ ok: true, kind });
+    }
     if (path === "/api/story" && method === "POST") {
       // 剧情存档:每账号一份 missionIdx/storyDone;reset 回第一章(现金/无敌不受影响)
       const me = await currentUser(request, env);

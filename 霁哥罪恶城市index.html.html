@@ -417,7 +417,7 @@
     .pause-tab { appearance:none; border:none; background:rgba(255,255,255,.08); color:#c8ced6; padding:10px 15px; font-size:13px; font-weight:900; letter-spacing:1.5px; cursor:pointer; }
     .pause-tab.active { background:#f2f4f6; color:#111; }
     .pause-panel { display:none; } .pause-panel.active { display:block; }
-    #fullmap-canvas { width:min(92vw,57dvh,640px); height:min(92vw,57dvh,640px); margin:0 auto; border-radius:2px; border:2px solid rgba(255,255,255,.55); background:#22262c; cursor:crosshair; touch-action:manipulation; }
+    #fullmap-canvas { width:min(94vw,74dvh,640px); height:min(94vw,74dvh,640px); margin:0 auto; border-radius:2px; border:2px solid rgba(255,255,255,.55); background:#22262c; cursor:crosshair; touch-action:manipulation; }
     .map-legend { justify-content:flex-start; margin:10px 0 6px; color:#d5dbe2; }
     .pause-note { color:#9aa4af; font-size:12px; line-height:1.6; }
     .pause-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; }
@@ -550,6 +550,8 @@
         <button id="t-jump" class="touch-btn">跳躍/剎車</button>
         <button id="t-reload" class="touch-btn">換彈</button>
         <button id="t-horn" class="touch-btn">鳴笛</button>
+        <button id="t-heli-up" class="touch-btn" style="display:none;">⬆ 上升</button>
+        <button id="t-heli-down" class="touch-btn" style="display:none;">⬇ 下降</button>
         <button id="t-fire" class="touch-btn fire">開火 / 射擊</button>
       </div>
     </div>
@@ -720,11 +722,24 @@
     </div>
   </div>
 
+  <!-- Marina / Island Shop Modal -->
+  <div id="marina-modal" class="modal-overlay" style="display:none; z-index:60;">
+    <div id="marina-card" class="modal-card" style="max-width:560px; width:min(94vw,560px); max-height:88dvh; display:flex; flex-direction:column;">
+      <div class="modal-title" id="marina-title" style="font-size:23px; margin-bottom:4px;">⚓ 碼頭 · MARINA</div>
+      <p class="modal-sub" id="marina-sub" style="margin-bottom:6px;">買船出海去人工島<br>當前持有現金：<strong id="marina-cash" style="color:#4ade80;">$500</strong></p>
+      <div id="marina-msg" style="min-height:18px; font-size:13px; font-weight:700; color:#fda4af; margin-bottom:8px;"></div>
+      <div id="marina-list" style="overflow-y:auto;"></div>
+      <button id="btn-close-marina" class="secondary-btn" style="width:100%; margin-top:8px; flex:0 0 auto;">離開</button>
+    </div>
+  </div>
+
   <!-- Black Market Shop Modal -->
   <div id="shop-modal" class="modal-overlay" style="display:none;">
     <div id="shop-card" class="modal-card" style="max-width:400px;max-height:92dvh;overflow-y:auto;">
       <div class="modal-title" style="font-size:21px; margin-bottom:4px;">黑市補給商店 · BLACK MARKET</div>
       <p class="modal-sub" style="margin-bottom:14px;">當前持有現金：<strong id="shop-cash" style="color:#4ade80;">$500</strong></p>
+
+
 
       <div class="shop-item">
         <div>
@@ -732,22 +747,6 @@
           <div style="font-size:12px; color:#94a3b8; margin-top:2px;">按 [Q] 使用，恢復 +75 生命值（脫戰10秒後還會慢慢回血到一半）</div>
         </div>
         <button id="btn-buy-medkit" class="shop-buy-btn">$80 購買</button>
-      </div>
-
-      <div class="shop-item">
-        <div>
-          <div style="font-size:15px; font-weight:800; color:#f8fafc;">🍜 茶餐廳套餐</div>
-          <div style="font-size:12px; color:#94a3b8; margin-top:2px;">買了馬上吃，立即恢復 +40 生命值</div>
-        </div>
-        <button id="btn-buy-meal" class="shop-buy-btn">$30 吃一份</button>
-      </div>
-
-      <div class="shop-item">
-        <div>
-          <div style="font-size:15px; font-weight:800; color:#f8fafc;">🥤 汽水</div>
-          <div style="font-size:12px; color:#94a3b8; margin-top:2px;">買了馬上喝，立即恢復 +15 生命值</div>
-        </div>
-        <button id="btn-buy-soda" class="shop-buy-btn">$10 喝一罐</button>
       </div>
 
       <div class="shop-item">
@@ -760,10 +759,26 @@
 
       <div class="shop-item">
         <div>
-          <div style="font-size:15px; font-weight:800; color:#f8fafc;">🛢️ 油桶</div>
-          <div style="font-size:12px; color:#94a3b8; margin-top:2px;">給車加滿油，可囤 · 現有 <span id="shop-fuel-count">0</span> 桶</div>
+          <div style="font-size:15px; font-weight:800; color:#f8fafc;">🛢️ 車燃油</div>
+          <div style="font-size:12px; color:#94a3b8; margin-top:2px;">給汽車加滿油，可囤 · 現有 <span id="shop-fuel-count">0</span> 桶</div>
         </div>
         <button id="btn-buy-fuel-shop" class="shop-buy-btn">$10,000 購買</button>
+      </div>
+
+      <div class="shop-item">
+        <div>
+          <div style="font-size:15px; font-weight:800; color:#f8fafc;">⛽ 船燃油</div>
+          <div style="font-size:12px; color:#94a3b8; margin-top:2px;">給船加滿油，可囤 · 現有 <span id="shop-boat-fuel-count">0</span> 桶</div>
+        </div>
+        <button id="btn-buy-boat-fuel" class="shop-buy-btn">$1,000,000 購買</button>
+      </div>
+
+      <div class="shop-item">
+        <div>
+          <div style="font-size:15px; font-weight:800; color:#f8fafc;">🚁 直升機燃油</div>
+          <div style="font-size:12px; color:#94a3b8; margin-top:2px;">給直升機加滿油，可囤 · 現有 <span id="shop-heli-fuel-count">0</span> 桶</div>
+        </div>
+        <button id="btn-buy-heli-fuel" class="shop-buy-btn">$10,000,000 購買</button>
       </div>
 
       <button id="btn-close-shop" class="secondary-btn" style="width:100%; margin-top:6px;">關閉商店 (B)</button>
@@ -1532,6 +1547,20 @@
     const ROAD_WIDTH = 14;
     const GRID_HALF = 2;     // -2..2 -> 5x5 road intersections
     const WORLD_LIMIT = 155;
+    // ===== 碼頭+人工島:城市東側海域(x>122),人工島中心 (285,27) =====
+    const SEA_X = 122;                 // 海岸線
+    const DOCK = { x: 120, z: 27 };    // 碼頭中心(棧橋 x 106..134, z 15..39)
+    const ISLAND = { x: 285, z: 27 };  // 人工島中心(陸地 x 247..323, z -11..65)
+    const BOAT_BERTH = { x: 137, z: 27, yaw: Math.PI / 2 };   // 碼頭泊位
+    const ISLAND_BERTH = { x: 243, z: 27, yaw: -Math.PI / 2 };
+    const HELIPAD = { x: 302, z: 27, yaw: -Math.PI / 2 };
+    function isLandAt(x, z) {
+      if (x <= SEA_X) return true;
+      if (x <= 134 && z >= 14 && z <= 40) return true;        // 碼頭棧橋
+      if (x >= 247 && x <= 326 && z >= -14 && z <= 68) return true; // 人工島
+      return false;
+    }
+    window.__isLandAt = isLandAt;
 
     // 16 區港味 & 台灣味繁體中文地名 (對應 4x4 街區 bx: -2..1, bz: -2..1)
     const DISTRICTS = [
@@ -1567,6 +1596,9 @@
     }
 
     function getDistrictAt(x, z) {
+      if (x >= 247) return '人工島 · 黑龍度假島';
+      if (x > 106 && z >= 14 && z <= 40) return '龍城碼頭';
+      if (x > SEA_X) return '龍城海峽';
       const bx = THREE.MathUtils.clamp(Math.floor(x / BLOCK_SIZE), -2, 1);
       const bz = THREE.MathUtils.clamp(Math.floor(z / BLOCK_SIZE), -2, 1);
       const d = DISTRICTS.find(item => item.bx === bx && item.bz === bz);
@@ -1724,9 +1756,9 @@
 
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0x9fc0dd); // 08:00 morning
-      scene.fog = new THREE.Fog(0xb8c9d4, 70, 360);
+      scene.fog = new THREE.Fog(0xb8c9d4, 90, 520);
 
-      camera = new THREE.PerspectiveCamera(62, container.clientWidth / container.clientHeight, 0.2, 420);
+      camera = new THREE.PerspectiveCamera(62, container.clientWidth / container.clientHeight, 0.2, 900);
 
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
@@ -1967,6 +1999,7 @@
           addStreetlight(cx + padSize / 2 - 1.5, cz + padSize / 2 - 1.5);
         }
       }
+      buildSeaDockIsland();
       // All wall AC units as one instanced mesh
       if (AC_POSITIONS.length) {
         const acs = new THREE.InstancedMesh(vis.acGeo, vis.acMat, AC_POSITIONS.length);
@@ -1980,6 +2013,75 @@
         acs.castShadow = true;
         scene.add(acs);
       }
+    }
+
+    function makeNeonSign(text, color, w) {
+      const c = document.createElement('canvas'); c.width = 1024; c.height = 192;
+      const g = c.getContext('2d');
+      g.fillStyle = '#12061f'; g.fillRect(0, 0, 1024, 192);
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = '900 96px "PingFang SC","Microsoft YaHei",sans-serif';
+      g.shadowColor = color; g.shadowBlur = 34; g.fillStyle = '#ffffff';
+      g.fillText(text, 512, 100);
+      g.shadowBlur = 0; g.strokeStyle = color; g.lineWidth = 6;
+      g.strokeRect(10, 10, 1004, 172);
+      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+      const mat = new THREE.MeshBasicMaterial({ map: tex });
+      dayNightMats.neon.push({ mat, base: new THREE.Color(0xffffff) });
+      return new THREE.Mesh(new THREE.PlaneGeometry(w, w * 192 / 1024), mat);
+    }
+
+    // 碼頭+海域+人工島:東側 x>122 是海,步行/開車過不去,只能開船或直升機
+    function buildSeaDockIsland() {
+      // 海面
+      const water = new THREE.Mesh(
+        new THREE.PlaneGeometry(260, 380),
+        new THREE.MeshStandardMaterial({ color: 0x0e5a8a, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.92 })
+      );
+      water.rotation.x = -Math.PI / 2;
+      water.position.set(245, -0.35, 27);
+      scene.add(water);
+      window.__waterMesh = water;
+      // 海岸沙灘帶
+      const sandMat = new THREE.MeshStandardMaterial({ color: 0xd9c28a, roughness: 1 });
+      const beach = box(16, 0.5, 340, sandMat, 116, 0.05, 27); beach.castShadow = false;
+      // 碼頭棧橋(x 106..134, z 15..39)+ 樁柱 + 招牌
+      const deckMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 0.95 });
+      const deck = box(28, 0.8, 24, deckMat, DOCK.x, 0.4, DOCK.z); deck.castShadow = false;
+      const pileMat = new THREE.MeshStandardMaterial({ color: 0x4a3421, roughness: 1 });
+      for (const px of [110, 120, 132]) for (const pz of [16, 27, 38]) box(0.7, 2.2, 0.7, pileMat, px, -0.4, pz);
+      const hutMat = new THREE.MeshStandardMaterial({ color: 0x274156, roughness: 0.9 });
+      box(8, 4.5, 10, hutMat, 111, 2.6, 18);
+      colliders.push({ minX: 107, maxX: 115, minZ: 13, maxZ: 23, h: 5 });
+      const dockSign = makeNeonSign('碼頭 MARINA', '#22d3ee', 18);
+      dockSign.position.set(111, 6.2, 18); dockSign.rotation.y = -Math.PI / 2;
+      scene.add(dockSign);
+      minimapBuildings.push({ x: DOCK.x, z: DOCK.z, w: 28, d: 24, color: '#155e6b' });
+      // 人工島:沙灘基座+草坪+建築+停機坪+招牌
+      const isleBase = box(82, 1.2, 86, sandMat, ISLAND.x, 0.1, ISLAND.z); isleBase.castShadow = false;
+      const grassMat2 = new THREE.MeshStandardMaterial({ color: 0x2f7d43, roughness: 1 });
+      const lawn = box(74, 0.5, 78, grassMat2, ISLAND.x, 0.55, ISLAND.z); lawn.castShadow = false;
+      // 島上小碼頭(西側)
+      const isleDeck = box(10, 0.8, 18, deckMat, 246, 0.4, 27); isleDeck.castShadow = false;
+      // 建築:酒店+別墅x2
+      addBuilding(272, 2, 16, 14, 22, 7, '#22d3ee');
+      addBuilding(272, 52, 14, 12, 14, 11, '#ec4899');
+      addBuilding(292, 54, 12, 12, 10, 5, '#facc15');
+      addTree(262, 12); addTree(262, 44); addTree(312, 8); addTree(314, 48);
+      // 停機坪
+      const padMat = new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.9 });
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 0.35, 28), padMat);
+      pad.position.set(HELIPAD.x, 0.95, HELIPAD.z); pad.receiveShadow = true; scene.add(pad);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(5.6, 6.3, 28),
+        new THREE.MeshBasicMaterial({ color: 0xf5c542, side: THREE.DoubleSide }));
+      ring.rotation.x = -Math.PI / 2; ring.position.set(HELIPAD.x, 1.16, HELIPAD.z); scene.add(ring);
+      const hSign = makeNeonSign('直升機 HELI', '#f472b6', 16);
+      hSign.position.set(HELIPAD.x, 5.5, HELIPAD.z - 9); hSign.rotation.y = Math.PI;
+      scene.add(hSign);
+      const isleSign = makeNeonSign('人工島 ISLAND', '#4ade80', 20);
+      isleSign.position.set(250, 6, 27); isleSign.rotation.y = -Math.PI / 2;
+      scene.add(isleSign);
+      minimapBuildings.push({ x: ISLAND.x, z: ISLAND.z, w: 76, d: 80, color: '#2f6b3e' });
     }
 
     // 車庫:開放式大棚(西面朝公園開口),霓虹招牌,20 個固定車位
@@ -3252,6 +3354,61 @@
                   return { group, wheels, frontSteer: [fork], sirenMeshes: null, fork, crank };
     }
 
+    function createBoatMesh(color) {
+      const group = new THREE.Group();
+      const hullMat = new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.25 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf2f4f6, roughness: 0.5 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1c2739, roughness: 0.4 });
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.1, 8.6), hullMat);
+      hull.position.y = 0.45; hull.castShadow = true; group.add(hull);
+      const bow = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 1.6, 2.6, 4), hullMat);
+      bow.rotation.x = Math.PI / 2; bow.rotation.y = Math.PI / 4;
+      bow.scale.set(1, 1, 0.42); bow.position.set(0, 0.45, 5.4); group.add(bow);
+      const deckB = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.25, 7.6), whiteMat);
+      deckB.position.y = 1.05; group.add(deckB);
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.5, 2.8), whiteMat);
+      cabin.position.set(0, 1.9, 0.6); cabin.castShadow = true; group.add(cabin);
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.7, 2.2), darkMat);
+      glass.position.set(0, 2.15, 0.7); group.add(glass);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 3.4, 8), darkMat);
+      mast.position.set(0, 3.6, -1.6); group.add(mast);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(3.26, 0.3, 8.66),
+        new THREE.MeshStandardMaterial({ color: 0xf5c542, roughness: 0.4 }));
+      stripe.position.y = 0.85; group.add(stripe);
+      return { group, wheels: [], frontSteer: [], sirenMeshes: null };
+    }
+    function createHeliMesh(color) {
+      const group = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.35 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1c2739, roughness: 0.35 });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(1.55, 18, 14), bodyMat);
+      body.scale.set(1, 0.92, 1.45); body.position.y = 1.9; body.castShadow = true; group.add(body);
+      const glass = new THREE.Mesh(new THREE.SphereGeometry(1.25, 16, 12), darkMat);
+      glass.scale.set(0.92, 0.8, 0.9); glass.position.set(0, 2.05, 1.05); group.add(glass);
+      const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, 4.6, 10), bodyMat);
+      tail.rotation.x = Math.PI / 2; tail.position.set(0, 2.15, -3.6); group.add(tail);
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.3, 0.9), bodyMat);
+      fin.position.set(0, 2.6, -5.7); group.add(fin);
+      const tailRotor = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.7, 0.22), darkMat);
+      tailRotor.position.set(0.22, 2.6, -5.7); group.add(tailRotor);
+      const rotor = new THREE.Group(); rotor.position.set(0, 3.55, 0);
+      const bladeMat = new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.5 });
+      const b1 = new THREE.Mesh(new THREE.BoxGeometry(11, 0.07, 0.42), bladeMat); rotor.add(b1);
+      const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 11), bladeMat); rotor.add(b2);
+      group.add(rotor);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.7, 8), darkMat);
+      mast.position.y = 3.25; group.add(mast);
+      for (const sx of [-1.05, 1.05]) {
+        const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.6, 8), darkMat);
+        skid.rotation.x = Math.PI / 2; skid.position.set(sx, 0.28, 0.2); group.add(skid);
+        for (const sz of [-0.9, 1.1]) {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.0, 6), darkMat);
+          leg.position.set(sx, 0.75, sz); group.add(leg);
+        }
+      }
+      return { group, wheels: [], frontSteer: [], sirenMeshes: null, rotor, tailRotor };
+    }
+
     const VEHICLE_TYPES = {
       sports:     { radius: 1.8,  npcDist: 2.2, accel: 11.5, turn: 1.35, reverse: 6, engine: true },
       sedan:      { radius: 1.85, npcDist: 2.2, accel: 9.0,  turn: 1.25, reverse: 6, engine: true },
@@ -3259,7 +3416,9 @@
       police:     { radius: 1.85, npcDist: 2.2, accel: 10.5, turn: 1.3,  reverse: 6, engine: true },
       suv:        { radius: 1.95, npcDist: 2.35, accel: 7.5, turn: 1.0,  reverse: 5, engine: true },
       motorcycle: { radius: 0.9,  npcDist: 1.25, accel: 13.5, turn: 1.9, reverse: 4, engine: true, twoWheel: true },
-      bicycle:    { radius: 0.7,  npcDist: 1.05, accel: 4.6,  turn: 1.65, reverse: 2, engine: false, twoWheel: true }
+      bicycle:    { radius: 0.7,  npcDist: 1.05, accel: 4.6,  turn: 1.65, reverse: 2, engine: false, twoWheel: true },
+      boat:       { radius: 2.6,  npcDist: 3.0,  accel: 6.0,  turn: 0.85, reverse: 4, engine: true },
+      heli:       { radius: 2.4,  npcDist: 3.0,  accel: 9.0,  turn: 1.1,  reverse: 6, engine: true }
     };
 
     // ===== 車庫購車:價目表(Ji 批准,顏色分檔;伺服器同表校驗) =====
@@ -3314,11 +3473,36 @@
     window.__layoutGarageCars = layoutGarageCars;
     window.__garageCatalog = GARAGE_CATALOG;
     window.__garageCars = garageCars;
+    // 已购船/直升机:每局停回码头泊位/人工岛停机坪
+    let ownedBoat = null, ownedHeli = null;
+    function layoutOwnedVessels(user) {
+      for (const [cur, set] of [[ownedBoat, v => ownedBoat = v], [ownedHeli, v => ownedHeli = v]]) {
+        if (cur) {
+          if (state.inCar === cur) { cur.speed = 0; exitCar(); }
+          scene.remove(cur.mesh);
+          const idx = cars.indexOf(cur); if (idx >= 0) cars.splice(idx, 1);
+          set(null);
+        }
+      }
+      if (user && user.boatOwned) {
+        ownedBoat = addCar(BOAT_BERTH.x, BOAT_BERTH.z, BOAT_BERTH.yaw, '霁哥遊艇', 0x0e7490, 19, false, false, false, 'boat');
+        ownedBoat.vesselKey = 'boat';
+      }
+      if (user && user.heliOwned) {
+        ownedHeli = addCar(HELIPAD.x, HELIPAD.z, HELIPAD.yaw, '霁哥直升機', 0xd61f2c, 26, false, false, false, 'heli');
+        ownedHeli.mesh.position.y = 1.15;
+        ownedHeli.vesselKey = 'heli';
+      }
+    }
+    window.__layoutOwnedVessels = layoutOwnedVessels;
+    window.__ownedVessels = () => ({ boat: ownedBoat, heli: ownedHeli });
 
     function addCar(x, z, yaw, name, color, maxSpeed, isPolice = false, isTaxi = false, aiDrive = false, type = null) {
       if (!type) type = isPolice ? 'police' : isTaxi ? 'taxi' : 'sedan';
       const built = type === 'motorcycle' ? createMotorcycleMesh(color)
         : type === 'bicycle' ? createBicycleMesh(color)
+        : type === 'boat' ? createBoatMesh(color)
+        : type === 'heli' ? createHeliMesh(color)
         : createCarMesh(type, color);
       built.group.position.set(x, 0, z);
       built.group.rotation.y = yaw;
@@ -3327,11 +3511,11 @@
       const car = {
         name, color, maxSpeed, isPolice, isTaxi, type,
         mesh: built.group, wheels: built.wheels, frontSteer: built.frontSteer,
-        fork: built.fork, crank: built.crank, sirenMeshes: built.sirenMeshes,
+        fork: built.fork, crank: built.crank, sirenMeshes: built.sirenMeshes, rotor: built.rotor, tailRotor: built.tailRotor, alt: 0, vy: 0,
         radius: spec.radius, npcDist: spec.npcDist, accel: spec.accel,
         turnRate: spec.turn, reverse: spec.reverse, twoWheel: !!spec.twoWheel,
         speed: 0, steerAngle: 0, lean: spec.twoWheel ? 0.09 : 0, pedalPhase: 0,
-        hp: 0, maxHp: { bicycle: 60, motorcycle: 120, sedan: 220, taxi: 220, police: 260, sports: 280, suv: 320 }[type] || 220,
+        hp: 0, maxHp: { bicycle: 60, motorcycle: 120, sedan: 220, taxi: 220, police: 260, sports: 280, suv: 320, boat: 600, heli: 800 }[type] || 220,
         fuel: 100, maxFuel: 100, dead: false,
         aiDrive, aiTimer: 0
       };
@@ -3399,7 +3583,7 @@
     // 9. COLLISION HELPERS
     // =========================================================
     function resolveCircleAABB(pos, radius) {
-      pos.x = THREE.MathUtils.clamp(pos.x, -WORLD_LIMIT, WORLD_LIMIT);
+      pos.x = THREE.MathUtils.clamp(pos.x, -WORLD_LIMIT, 330);
       pos.z = THREE.MathUtils.clamp(pos.z, -WORLD_LIMIT, WORLD_LIMIT);
       for (let i = 0; i < colliders.length; i++) {
         const b = colliders[i];
@@ -4220,6 +4404,11 @@
         if (obj.isMesh) obj.material = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 1 });
       });
       // 已购车辆爆炸 = 失去这辆车:服务器移除,下一局车库不再出现,想开重新买
+      if (car.vesselKey) {
+        const kind = car.vesselKey;
+        showToast('💥 ' + car.name + ' 炸毁了!想再开要重新买');
+        if (window.__onVesselLost) window.__onVesselLost(kind);
+      }
       if (car.garageKey) {
         const key = car.garageKey;
         garageCars.delete(key);
@@ -4323,6 +4512,11 @@
     function toggleCar() {
       if (state.wasted) return;
       if (state.inCar) {
+        const c = state.inCar;
+        if (c.type === 'heli' && c.alt > 1.6) { showToast('🚁 先降落再下飛機(下降按鈕/Ctrl)'); return; }
+        if (c.type === 'boat' && !(c.mesh.position.x < 152 || c.mesh.position.x > 228)) {
+          showToast('⛵ 在海上不能下船,先開到碼頭或人工島邊'); return;
+        }
         exitCar();
         return;
       }
@@ -4339,8 +4533,12 @@
         refreshHeldWeapon();
         if (best.twoWheel) poseRider(best, 0);
         document.getElementById('vehicle-hud').style.display = 'block';
+        document.getElementById('t-heli-up').style.display = best.type === 'heli' ? 'block' : 'none';
+        document.getElementById('t-heli-down').style.display = best.type === 'heli' ? 'block' : 'none';
+        if (window.__refreshFuelBtn) window.__refreshFuelBtn();
         document.getElementById('car-name-label').textContent = best.name;
         document.getElementById('crosshair').style.display = 'none';
+        document.getElementById('interact-prompt').style.display = 'none';
         showLocationBanner(best.name);
       }
     }
@@ -4352,6 +4550,10 @@
       const side = new THREE.Vector3(-Math.cos(car.mesh.rotation.y) * sideDist, 0, Math.sin(car.mesh.rotation.y) * sideDist);
       state.playerPos.copy(car.mesh.position).add(side);
       state.playerPos.y = 0;
+      if (car.type === 'boat') { // 下船落到码头/岛岸上
+        state.playerPos.x = car.mesh.position.x < 190 ? 130 : 250;
+        state.playerPos.z = THREE.MathUtils.clamp(car.mesh.position.z, 16, 38);
+      }
       resolveCircleAABB(state.playerPos, 0.5);
       if (car.twoWheel) { car.lean = 0.09; car.mesh.rotation.z = car.lean; }
       state.inCar = null;
@@ -4366,6 +4568,8 @@
       refreshHeldWeapon();
       AudioSys.updateEngine(false, 0);
       document.getElementById('vehicle-hud').style.display = 'none';
+      document.getElementById('t-heli-up').style.display = 'none';
+      document.getElementById('t-heli-down').style.display = 'none';
       document.getElementById('crosshair').style.display = 'block';
     }
 
@@ -4568,6 +4772,7 @@
         }
         updateStoryMission(dt);
         if (window.__garageTick) window.__garageTick();
+        if (window.__marinaTick) window.__marinaTick();
       }
       if (state.mapOpen && state.pauseTab === 'map') drawFullMap();
       drawMinimap();
@@ -4637,6 +4842,13 @@
       }
 
       resolveCircleAABB(state.playerPos, 0.55);
+      // 海域阻挡:步行过不了海,掉水里冲回最近岸边(码头或人工岛)
+      if (!isLandAt(state.playerPos.x, state.playerPos.z)) {
+        if (state.playerPos.x < 190) { state.playerPos.x = 126; state.playerPos.z = THREE.MathUtils.clamp(state.playerPos.z, 16, 38); }
+        else { state.playerPos.x = 250; state.playerPos.z = THREE.MathUtils.clamp(state.playerPos.z, 16, 38); }
+        state.playerPos.y = 0; state.playerVelY = 0;
+        showToast('🌊 海水太深,游不过去!開船或直升機往返人工島');
+      }
 
       playerMesh.position.copy(state.playerPos);
       playerMesh.rotation.y = state.playerYaw;
@@ -4761,10 +4973,11 @@
           throttle = THREE.MathUtils.clamp(throttle, -1, 1);
           // 油量:开车消耗,油尽只能极慢挪动(自行车不用油)
           if (c.type !== 'bicycle') {
-            if (Math.abs(c.speed) > 0.5) c.fuel = Math.max(0, c.fuel - dt * (0.10 + Math.abs(c.speed) / c.maxSpeed * 0.30));
+            const fuelRate = c.type === 'heli' ? 0.55 : c.type === 'boat' ? 0.38 : 0.30;
+            if (Math.abs(c.speed) > 0.5 || (c.type === 'heli' && c.alt > 1)) c.fuel = Math.max(0, c.fuel - dt * (0.10 + Math.abs(c.speed) / c.maxSpeed * fuelRate));
             if (c.fuel <= 0) {
               throttle = THREE.MathUtils.clamp(throttle, -0.12, 0.12);
-              if (!c.__fuelWarned) { c.__fuelWarned = true; showToast('⛽ 没油了!用油桶加油,或按 B 去黑市商店買油桶'); }
+              if (!c.__fuelWarned) { c.__fuelWarned = true; showToast(c.type === 'boat' ? '⛽ 船沒燃油了!用船燃油加油(黑市/碼頭買 $1,000,000)' : c.type === 'heli' ? '⛽ 直升機沒燃油了!用直升機燃油加油(黑市買 $10,000,000)' : '⛽ 没油了!用油桶加油,或按 B 去黑市商店買油桶'); }
             } else if (c.fuel > 5) c.__fuelWarned = false;
           }
           targetSteer = THREE.MathUtils.clamp(targetSteer, -1, 1);
@@ -4785,6 +4998,21 @@
           const steerDir = c.speed >= 0 ? 1 : -1;
           c.mesh.rotation.y += c.steerAngle * c.turnRate * speedRatio * steerDir * dt;
 
+          // 直升機升降:Space/上升鈕上升,Ctrl/C/下降鈕下降;油盡緩慢迫降
+          if (c.type === 'heli') {
+            const up = state.keys['Space'] || state.keys['HeliUp'];
+            const down = state.keys['ControlLeft'] || state.keys['KeyC'] || state.keys['HeliDown'];
+            const groundY = (c.mesh.position.x >= 247 && c.mesh.position.x <= 326 && c.mesh.position.z >= -14 && c.mesh.position.z <= 68) ? 1.15
+              : (c.mesh.position.x <= 134 && c.mesh.position.z >= 14 && c.mesh.position.z <= 40) ? 0.8 : 0;
+            if (c.fuel <= 0 && c.alt > groundY) c.alt = Math.max(groundY, c.alt - dt * 3.2);
+            else if (up) c.alt = Math.min(60, c.alt + dt * 9);
+            else if (down) c.alt = Math.max(groundY, c.alt - dt * 8);
+            if (c.alt < groundY) c.alt = groundY;
+            c.mesh.position.y = c.alt;
+            if (c.rotor) c.rotor.rotation.y += dt * (c.alt > groundY + 0.2 || up ? 28 : 6);
+            if (c.tailRotor) c.tailRotor.rotation.x += dt * 30;
+          }
+          if (c.type === 'boat') c.mesh.position.y = Math.sin(now / 700) * 0.08; // 船身浮沉
           // Auto-align chase camera gently behind the car when not dragging
           if (!state.isDragging && Math.abs(c.speed) > 1.5) {
             const desiredYaw = c.mesh.rotation.y + Math.PI;
@@ -4850,9 +5078,24 @@
           const fwd = new THREE.Vector3(Math.sin(c.mesh.rotation.y), 0, Math.cos(c.mesh.rotation.y));
           const prevPos = c.mesh.position.clone();
           c.mesh.position.addScaledVector(fwd, c.speed * dt);
-          resolveCircleAABB(c.mesh.position, c.radius);
+          if (c.type === 'boat') {
+            // 船只能在水域:不能開上岸/上島
+            c.mesh.position.x = THREE.MathUtils.clamp(c.mesh.position.x, 130, 246);
+            c.mesh.position.z = THREE.MathUtils.clamp(c.mesh.position.z, -90, 145);
+          } else if (c.type === 'heli') {
+            c.mesh.position.x = THREE.MathUtils.clamp(c.mesh.position.x, -150, 330);
+            c.mesh.position.z = THREE.MathUtils.clamp(c.mesh.position.z, -150, 150);
+          } else {
+            resolveCircleAABB(c.mesh.position, c.radius);
+            // 汽車不能開進海裡
+            if (!isLandAt(c.mesh.position.x, c.mesh.position.z)) {
+              c.mesh.position.copy(prevPos);
+              if (state.inCar === c && !c.__seaWarned) { c.__seaWarned = true; showToast('🌊 前面是海,汽車開不過去!去碼頭開船'); setTimeout(() => c.__seaWarned = false, 3000); }
+              c.speed *= 0.3;
+            }
+          }
           if (c.mesh.position.distanceTo(prevPos) < Math.abs(c.speed * dt) * 0.3) {
-            if (state.inCar === c && Math.abs(c.speed) > 6) damageCar(c, Math.round(Math.abs(c.speed) * 1.2)); // 撞击损耐久
+            if (state.inCar === c && Math.abs(c.speed) > 6 && c.type !== 'boat' && c.type !== 'heli') damageCar(c, Math.round(Math.abs(c.speed) * 1.2)); // 撞击损耐久
             const impactSpeed = Math.abs(c.speed);
             c.speed *= -0.4;
             playCrashSound(c, impactSpeed);
@@ -5065,7 +5308,7 @@
         ? state.inCar.mesh.position.clone().add(new THREE.Vector3(0, state.inCar.twoWheel ? 1.25 : 1.5, 0))
         : state.playerPos.clone().add(new THREE.Vector3(0, 1.85, 0)).addScaledVector(right, 0.85);
 
-      const baseDist = state.inCar ? (state.inCar.twoWheel ? (state.camDistMode ? 8 : 5.6) : (state.camDistMode ? 10.5 : 7.5)) : (state.camDistMode ? 6.2 : 3.8);
+      const baseDist = state.inCar ? (state.inCar.type === 'heli' ? 14 : state.inCar.type === 'boat' ? 12 : state.inCar.twoWheel ? (state.camDistMode ? 8 : 5.6) : (state.camDistMode ? 10.5 : 7.5)) : (state.camDistMode ? 6.2 : 3.8);
       const offset = new THREE.Vector3(
         Math.sin(state.camYaw) * Math.cos(state.camPitch) * baseDist,
         Math.sin(state.camPitch) * baseDist + 0.45,
@@ -5109,6 +5352,15 @@
       }
       ctx.fillStyle = '#2f6b3e';
       ctx.fillRect((27 - px) * scale - 14, (27 - pz) * scale - 14, 28, 28);
+      // 海域+碼頭+人工島
+      ctx.fillStyle = '#0e5a8a';
+      ctx.fillRect((SEA_X - px) * scale, (-170 - pz) * scale, 230 * scale, 340 * scale);
+      ctx.fillStyle = '#8a6b42';
+      ctx.fillRect((106 - px) * scale, (15 - pz) * scale, 28 * scale, 24 * scale);
+      ctx.fillStyle = '#2f7d43';
+      ctx.fillRect((247 - px) * scale, (-11 - pz) * scale, 79 * scale, 76 * scale);
+      ctx.fillStyle = '#22262e';
+      ctx.beginPath(); ctx.arc((HELIPAD.x - px) * scale, (HELIPAD.z - pz) * scale, 6, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#14171b'; ctx.lineWidth = ROAD_WIDTH * scale; ctx.lineCap = 'square';
       for (let i = -GRID_HALF; i <= GRID_HALF; i++) {
         const rp = i * BLOCK_SIZE;
@@ -5135,8 +5387,8 @@
           if (idx === 0) ctx.moveTo(rx, rz); else ctx.lineTo(rx, rz);
         }); ctx.stroke();
       }
-      ctx.fillStyle = '#4b525b';
       for (const b of minimapBuildings) {
+        ctx.fillStyle = b.color || '#4b525b';
         const dx = (b.x - px) * scale, dz = (b.z - pz) * scale;
         if (Math.abs(dx) < 95 && Math.abs(dz) < 95) ctx.fillRect(dx - b.w * scale / 2, dz - b.d * scale / 2, b.w * scale, b.d * scale);
       }
@@ -5180,6 +5432,8 @@
       }
       if (state.navMarker) drawEdgePoint(state.navMarker.x, state.navMarker.z, '#c084fc', true);
       drawEdgePoint(GARAGE_POS.x, GARAGE_POS.z, '#22d3ee', false); // 車庫
+      drawEdgePoint(DOCK.x, DOCK.z, '#38bdf8', true); // 碼頭
+      drawEdgePoint(ISLAND.x, ISLAND.z, '#4ade80', true); // 人工島
       // North indicator
       const nx = cx + Math.sin(state.camYaw) * 61, ny = cy - Math.cos(state.camYaw) * 61;
       ctx.fillStyle = 'rgba(8,10,14,0.72)'; ctx.beginPath(); ctx.arc(nx, ny, 10, 0, Math.PI * 2); ctx.fill();
@@ -5264,10 +5518,20 @@
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
       const size = canvas.width, half = size / 2;
-      const worldSpan = 292, scale = size / worldSpan;
-      const X = wx => half + wx * scale, Z = wz => half + wz * scale;
+      const worldSpan = 510, scale = size / worldSpan;
+      const X = wx => half + (wx - 92) * scale, Z = wz => half + wz * scale;
       ctx.clearRect(0, 0, size, size);
       ctx.fillStyle = '#20242a'; ctx.fillRect(0, 0, size, size);
+      // 海域+碼頭+人工島
+      ctx.fillStyle = '#0e5a8a'; ctx.fillRect(X(SEA_X), 0, size - X(SEA_X), size);
+      ctx.fillStyle = '#d9c28a'; ctx.fillRect(X(108), 0, 14 * scale, size);
+      ctx.fillStyle = '#8a6b42'; ctx.fillRect(X(106), Z(15), 28 * scale, 24 * scale);
+      ctx.fillStyle = '#d9c28a'; ctx.fillRect(X(244), Z(-14), 82 * scale, 82 * scale);
+      ctx.fillStyle = '#2f7d43'; ctx.fillRect(X(248), Z(-10), 74 * scale, 74 * scale);
+      ctx.fillStyle = '#22262e'; ctx.beginPath(); ctx.arc(X(HELIPAD.x), Z(HELIPAD.z), 9, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = '900 13px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('H', X(HELIPAD.x), Z(HELIPAD.z));
       // Blocks then roads, like a printed city map
       for (let bx = -2; bx < 2; bx++) for (let bz = -2; bz < 2; bz++) {
         const cx = (bx + 0.5) * BLOCK_SIZE, cz = (bz + 0.5) * BLOCK_SIZE;
@@ -5279,7 +5543,7 @@
       ctx.fillStyle = '#111419';
       for (let i = -GRID_HALF; i <= GRID_HALF; i++) {
         const pos = i * BLOCK_SIZE, rw = ROAD_WIDTH * scale;
-        ctx.fillRect(0, Z(pos) - rw / 2, size, rw);
+        ctx.fillRect(0, Z(pos) - rw / 2, X(SEA_X), rw);
         ctx.fillRect(X(pos) - rw / 2, 0, rw, size);
       }
       ctx.strokeStyle = 'rgba(245,197,66,0.28)'; ctx.lineWidth = 1; ctx.setLineDash([7, 7]);
@@ -5310,11 +5574,22 @@
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       for (const d of DISTRICTS) {
         const dx = X((d.bx + 0.5) * BLOCK_SIZE), dz = Z((d.bz + 0.5) * BLOCK_SIZE);
-        ctx.font = '800 11px "PingFang SC","Microsoft YaHei",sans-serif';
+        ctx.font = '800 16px "PingFang SC","Microsoft YaHei",sans-serif';
         ctx.shadowColor = '#000'; ctx.shadowBlur = 5;
-        ctx.fillStyle = '#f2f4f6'; ctx.fillText(d.name, dx, dz - 18);
+        ctx.fillStyle = '#f2f4f6'; ctx.fillText(d.name.slice(0, 4), dx, dz - 18 + ((d.bx + 2) % 2) * 22);
         ctx.shadowBlur = 0;
       }
+      // 海域/碼頭/人工島大地名
+      ctx.shadowColor = '#000'; ctx.shadowBlur = 6;
+      ctx.fillStyle = '#bfe9ff'; ctx.font = '900 24px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillText('龍 城 海 峽', X(188), Z(-60));
+      ctx.fillStyle = '#ffffff'; ctx.font = '900 22px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillText('人工島', X(ISLAND.x), Z(2));
+      ctx.font = '800 16px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillText('直升機專賣', X(ISLAND.x), Z(58));
+      ctx.fillStyle = '#bfe9ff'; ctx.font = '900 19px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillText('碼頭', X(DOCK.x), Z(48));
+      ctx.shadowBlur = 0;
       const icon = (wx, wz, color, label) => {
         ctx.fillStyle = color; ctx.strokeStyle = '#0b0d10'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(X(wx), Z(wz), 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -5322,6 +5597,8 @@
       };
       icon(27, 50, '#4ade80', '$'); // black-market shop by Central Park
       icon(GARAGE_POS.x, GARAGE_POS.z, '#22d3ee', 'P'); // 車庫 GARAGE
+      icon(DOCK.x, DOCK.z, '#38bdf8', '⚓'); // 碼頭買船
+      icon(ISLAND.x, 40, '#4ade80', '島'); // 人工島
       const policePt = getDistrictCenter('油麻地警署總部');
       icon(policePt.x, policePt.z, '#38bdf8', '★');
       if (!state.storyDone && STORY_MISSIONS[state.missionIdx] && STORY_MISSIONS[state.missionIdx].type !== 'kills') {
@@ -5666,24 +5943,37 @@
       // 走進車庫區域(非駕車)自動開購車頁;關閉後要走出去再進來才重開
       const refreshFuelBtn = () => {
         const b = document.getElementById('btn-use-fuel');
-        if (b) b.textContent = '🛢️ 用油桶加油 (' + ((accountUser && accountUser.fuelCans) || 0) + ')';
+        if (!b) return;
+        const t = state.inCar ? state.inCar.type : '';
+        if (t === 'boat') b.textContent = '⛽ 用船燃油加油 (' + ((accountUser && accountUser.boatFuel) || 0) + ')';
+        else if (t === 'heli') b.textContent = '🚁 用直升機燃油加油 (' + ((accountUser && accountUser.heliFuel) || 0) + ')';
+        else b.textContent = '🛢️ 用車燃油加油 (' + ((accountUser && accountUser.fuelCans) || 0) + ')';
+        const bf = document.getElementById('shop-boat-fuel-count');
+        if (bf) bf.textContent = (accountUser && accountUser.boatFuel) || 0;
+        const hf = document.getElementById('shop-heli-fuel-count');
+        if (hf) hf.textContent = (accountUser && accountUser.heliFuel) || 0;
       };
       window.__refreshFuelBtn = refreshFuelBtn;
       window.__fuelCans = () => (accountUser && accountUser.fuelCans) || 0;
       document.getElementById('btn-use-fuel').addEventListener('click', async () => {
         const car = state.inCar;
         if (!car || car.type === 'bicycle') return;
-        if (!accountUser || !accountUser.fuelCans) { showToast('🛢️ 沒有油桶了,按 B 去黑市商店買($10,000/桶)'); return; }
+        const kind = car.type === 'boat' ? 'boat' : car.type === 'heli' ? 'heli' : 'car';
+        const have = kind === 'boat' ? accountUser && accountUser.boatFuel : kind === 'heli' ? accountUser && accountUser.heliFuel : accountUser && accountUser.fuelCans;
+        if (!accountUser || !have) { showToast(kind === 'boat' ? '⛽ 沒有船燃油了,按 B 去黑市買($1,000,000/桶)' : kind === 'heli' ? '🚁 沒有直升機燃油了,按 B 去黑市買($10,000,000/桶)' : '🛢️ 沒有車燃油了,按 B 去黑市商店買($10,000/桶)'); return; }
         if (car.fuel >= 99) { showToast('⛽ 油箱是滿的,不用加'); return; }
         try {
-          const r = await fetch('/api/use-fuel', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+          const r = kind === 'car'
+            ? await fetch('/api/use-fuel', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+            : await fetch('/api/use-fuel-kind', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind }) });
           const data = await r.json().catch(() => ({}));
           if (!r.ok) { showToast(data.error || '加油失敗'); return; }
-          accountUser.fuelCans = data.fuelCans;
+          if (kind === 'car') accountUser.fuelCans = data.fuelCans;
+          else { accountUser.boatFuel = data.boatFuel; accountUser.heliFuel = data.heliFuel; }
           car.fuel = car.maxFuel;
           car.__fuelWarned = false;
           refreshFuelBtn();
-          showToast('⛽ 已加滿油!剩 ' + data.fuelCans + ' 桶');
+          showToast('⛽ 已加滿油!');
         } catch (e) { showToast('網絡連不上,加油失敗'); }
       });
       // 已購車爆炸:通知伺服器移除,本地已購列表同步
@@ -5708,6 +5998,106 @@
         if (inside && !garageInside) { garageInside = true; toggleGarage(true); }
         else if (!inside) garageInside = false;
       };
+      // ===== 碼頭買船 / 人工島買直升機 =====
+      let marinaInside = '', marinaOpen = false;
+      const marinaItems = (place) => place === 'dock' ? [
+        { id: 'boat', icon: '⛵', name: '霁哥遊艇', meta: '開船往返人工島 · 耐久 600 · 炸了要重買', price: 30000000, owned: () => accountUser && accountUser.boatOwned, api: '/api/buy-boat' },
+        { id: 'boatfuel', icon: '⛽', name: '船燃油', meta: '給船加滿油 · 已囤 ' + ((accountUser && accountUser.boatFuel) || 0) + ' 桶', price: 1000000, api: '/api/buy-fuel-kind', kind: 'boat' },
+      ] : [
+        { id: 'heli', icon: '🚁', name: '霁哥直升機', meta: '只在人工島賣 · 耐久 800 · 炸了要重買 · 上升/下降鈕控制高度', price: 100000000, owned: () => accountUser && accountUser.heliOwned, api: '/api/buy-heli' },
+        { id: 'helifuel', icon: '🚁', name: '直升機燃油', meta: '給直升機加滿油 · 已囤 ' + ((accountUser && accountUser.heliFuel) || 0) + ' 桶', price: 10000000, api: '/api/buy-fuel-kind', kind: 'heli' },
+        { id: 'boatfuel2', icon: '⛽', name: '船燃油', meta: '給船加滿油 · 已囤 ' + ((accountUser && accountUser.boatFuel) || 0) + ' 桶', price: 1000000, api: '/api/buy-fuel-kind', kind: 'boat' },
+      ];
+      const renderMarinaList = (place) => {
+        document.getElementById('marina-title').textContent = place === 'dock' ? '⚓ 碼頭 · MARINA' : '🏝️ 人工島 · 直升機專賣';
+        document.getElementById('marina-sub').innerHTML = (place === 'dock' ? '買船出海去人工島,直升機只在人工島賣' : '直升機全城只有這裡賣,開回城市隨便降') +
+          '<br>當前持有現金：<strong style="color:#4ade80;">$' + state.cash.toLocaleString() + '</strong>';
+        const list = document.getElementById('marina-list'); list.innerHTML = '';
+        for (const item of marinaItems(place)) {
+          const row = document.createElement('div'); row.className = 'garage-item';
+          row.innerHTML = '<div class="garage-swatch" style="background:#164e63;font-size:20px;display:flex;align-items:center;justify-content:center;">' + item.icon + '</div>' +
+            '<div><div class="g-name">' + item.name + '</div><div class="g-meta">' + item.meta + ' · $' + item.price.toLocaleString() + '</div></div>';
+          const btn = document.createElement('button'); btn.type = 'button';
+          const isOwned = item.owned && item.owned();
+          if (isOwned) { btn.textContent = '已擁有 ✓'; btn.className = 'garage-buy-btn owned'; btn.disabled = true; }
+          else if (state.cash < item.price) { btn.textContent = '現金不足'; btn.className = 'garage-buy-btn'; btn.disabled = true; }
+          else {
+            btn.textContent = '購買 $' + item.price.toLocaleString(); btn.className = 'garage-buy-btn';
+            btn.addEventListener('click', async () => {
+              const msg = document.getElementById('marina-msg');
+              btn.disabled = true; btn.textContent = '購買中…';
+              try {
+                await syncCash();
+                const r = await fetch(item.api, { method: 'POST', headers: { 'content-type': 'application/json' },
+                  body: JSON.stringify(item.kind ? { kind: item.kind } : {}) });
+                const data = await r.json().catch(() => ({}));
+                if (!r.ok) { msg.textContent = data.error || '購買失敗'; renderMarinaList(place); return; }
+                accountUser.cash = data.cash; state.cash = data.cash; lastSyncedCash = data.cash;
+                if (data.boatOwned) accountUser.boatOwned = true;
+                if (data.heliOwned) accountUser.heliOwned = true;
+                if (data.boatFuel != null) accountUser.boatFuel = data.boatFuel;
+                if (data.heliFuel != null) accountUser.heliFuel = data.heliFuel;
+                layoutOwnedVessels(accountUser);
+                msg.style.color = '#86efac';
+                msg.textContent = '✅ 已購買 ' + item.name + (item.id === 'boat' ? ',船已停在碼頭泊位!' : item.id === 'heli' ? ',直升機已停在停機坪!' : '!');
+                renderMarinaList(place); updateHUD(); refreshFuelBtn();
+              } catch (e) { msg.textContent = '網絡連不上,購買失敗'; renderMarinaList(place); }
+            });
+          }
+          row.appendChild(btn); list.appendChild(row);
+        }
+      };
+      const toggleMarina = (place) => {
+        marinaOpen = !!place;
+        state.paused = marinaOpen;
+        document.getElementById('marina-modal').style.display = marinaOpen ? 'flex' : 'none';
+        if (marinaOpen) {
+          if (document.pointerLockElement) document.exitPointerLock();
+          document.getElementById('marina-msg').textContent = '';
+          renderMarinaList(place);
+        }
+      };
+      window.__toggleMarina = toggleMarina;
+      document.getElementById('btn-close-marina').addEventListener('click', () => toggleMarina(null));
+      document.getElementById('marina-modal').addEventListener('click', e => { if (e.target.id === 'marina-modal') toggleMarina(null); });
+      window.__marinaTick = () => {
+        if (!state.started || state.wasted || marinaOpen) return;
+        let place = '';
+        if (!state.inCar) {
+          const px = state.playerPos.x, pz = state.playerPos.z;
+          if (px > 104 && px < 135 && pz > 13 && pz < 41) place = 'dock';
+          else if (px > 288 && px < 318 && pz > 12 && pz < 42) place = 'island';
+        }
+        if (place && place !== marinaInside) { marinaInside = place; toggleMarina(place); }
+        else if (!place) marinaInside = '';
+      };
+      // 船/直升機爆炸:通知伺服器移除所有權
+      window.__onVesselLost = async (kind) => {
+        if (accountUser) { if (kind === 'boat') accountUser.boatOwned = false; else accountUser.heliOwned = false; }
+        try {
+          await fetch('/api/lose-vehicle', { method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ kind }) });
+        } catch (e) {}
+      };
+      // 黑市商店:船/直升機燃油購買
+      const buyFuelKind = async (kind, price, btn) => {
+        if (!accountUser) { showToast('請先登入再買燃油'); return; }
+        if (state.cash < price) { showToast('現金不足 $' + price.toLocaleString() + '！'); return; }
+        btn.disabled = true;
+        try {
+          await syncCash();
+          const r = await fetch('/api/buy-fuel-kind', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind }) });
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok) { showToast(data.error || '購買失敗'); return; }
+          accountUser.cash = data.cash; accountUser.boatFuel = data.boatFuel; accountUser.heliFuel = data.heliFuel;
+          state.cash = data.cash; lastSyncedCash = data.cash;
+          AudioSys.playPickup(); refreshFuelBtn(); updateHUD();
+          showToast(kind === 'boat' ? '⛽ 船燃油 +1，現有 ' + data.boatFuel + ' 桶' : '🚁 直升機燃油 +1，現有 ' + data.heliFuel + ' 桶');
+        } catch (err) { showToast('網絡連不上，購買失敗'); }
+        finally { btn.disabled = false; }
+      };
+      document.getElementById('btn-buy-boat-fuel').addEventListener('click', e => buyFuelKind('boat', 1000000, e.currentTarget));
+      document.getElementById('btn-buy-heli-fuel').addEventListener('click', e => buyFuelKind('heli', 10000000, e.currentTarget));
       document.getElementById('btn-use-medkit').addEventListener('click', useMedkit);
 
       document.getElementById('btn-buy-medkit').addEventListener('click', () => {
@@ -5718,8 +6108,6 @@
         updateHUD();
         showToast(`購買成功！現有急救包 ${state.medkits} 個`);
       });
-      document.getElementById('btn-buy-meal').addEventListener('click', () => buyFood(30, 40, '🍜 吃完茶餐廳套餐'));
-      document.getElementById('btn-buy-soda').addEventListener('click', () => buyFood(10, 15, '🥤 喝完汽水'));
       document.getElementById('btn-buy-grenade').addEventListener('click', () => {
         if (state.cash < 350) { showToast('現金不足 $350！'); return; }
         state.cash -= 350;
@@ -5760,10 +6148,10 @@
         const rect = e.currentTarget.getBoundingClientRect();
         const cx = (e.clientX - rect.left) / rect.width * 640;
         const cy = (e.clientY - rect.top) / rect.height * 640;
-        const scale = 640 / 292;
+        const scale = 640 / 510;
         state.navMarker = {
-          x: Math.max(-146, Math.min(146, (cx - 320) / scale)),
-          z: Math.max(-146, Math.min(146, (cy - 320) / scale))
+          x: Math.max(-150, Math.min(335, (cx - 320) / scale + 92)),
+          z: Math.max(-150, Math.min(150, (cy - 320) / scale))
         };
         refreshNavRoute();
         drawFullMap();
@@ -5858,7 +6246,7 @@
       });
       function renderAccount() {
         if (accountUser) {
-          layoutGarageCars(accountUser.ownedCars || []);
+          layoutGarageCars(accountUser.ownedCars || []); layoutOwnedVessels(accountUser);
           refreshFuelBtn();
           document.getElementById('account-name').textContent = accountUser.username;
           applyAccountCash();
@@ -5994,6 +6382,8 @@
         const color = (carInfo.color == null ? 0x94a3b8 : carInfo.color) >>> 0;
         const built = carInfo.type === 'motorcycle' ? createMotorcycleMesh(color)
           : carInfo.type === 'bicycle' ? createBicycleMesh(color)
+          : carInfo.type === 'boat' ? createBoatMesh(color)
+          : carInfo.type === 'heli' ? createHeliMesh(color)
           : createCarMesh(carInfo.type, color);
         return built.group;
       }
@@ -6034,13 +6424,13 @@
             rp.carKey = carKey;
             if (p.car) {
               rp.carGroup = buildRemoteCar(p.car);
-              rp.carGroup.position.set(p.x, 0, p.z);
+              rp.carGroup.position.set(p.x, p.y || 0, p.z);
               rp.carGroup.rotation.y = p.car.yaw || 0;
               scene.add(rp.carGroup);
             }
           }
           if (p.car) {
-            rp.carTarget.set(p.x, 0, p.z);
+            rp.carTarget.set(p.x, p.y || 0, p.z);
             rp.carTargetYaw = p.car.yaw || 0;
           }
         }
@@ -6214,7 +6604,7 @@
         }
         AudioSys.init();
         resetViewAndControls();
-        if (accountUser) layoutGarageCars(accountUser.ownedCars || []); // 每局車庫自動擺齊
+        if (accountUser) { layoutGarageCars(accountUser.ownedCars || []); layoutOwnedVessels(accountUser); layoutOwnedVessels(accountUser); } // 每局車庫/泊位/停機坪自動擺齊
         const switchingToFree = (mode === 'free' || mode === 'online') && (!state.started || (state.gameMode !== 'free' && state.gameMode !== 'online'));
         state.gameMode = mode;
         const firstStory = !state.started && mode === 'story';
@@ -6434,7 +6824,7 @@
           homeRedeemInput.value = '';
           homeRedeemInput.blur();
           homeRedeemMsg.style.color = '#4ade80';
-          homeRedeemMsg.textContent = '✅ 兑换成功！现金 +$10,000,000，人物无敌已解锁（每局开始前可选择是否使用）';
+          homeRedeemMsg.textContent = '✅ 兑换成功！现金 +$100,000,000，人物无敌已解锁（每局开始前可选择是否使用）';
         } catch (e) {
           homeRedeemMsg.style.color = '#f87171';
           homeRedeemMsg.textContent = '网络连不上兑换服务，请检查网络后再试';
@@ -6446,6 +6836,12 @@
       document.getElementById('t-car').addEventListener('click', toggleCar);
       document.getElementById('t-reload').addEventListener('click', startReload);
       document.getElementById('t-horn').addEventListener('click', () => { if (state.inCar) { if (state.inCar.type === 'bicycle') AudioSys.playBell(); else AudioSys.playHorn(); } });
+      document.getElementById('t-heli-up').addEventListener('pointerdown', () => { state.keys['HeliUp'] = true; });
+      document.getElementById('t-heli-up').addEventListener('pointerup', () => { state.keys['HeliUp'] = false; });
+      document.getElementById('t-heli-up').addEventListener('pointerleave', () => { state.keys['HeliUp'] = false; });
+      document.getElementById('t-heli-down').addEventListener('pointerdown', () => { state.keys['HeliDown'] = true; });
+      document.getElementById('t-heli-down').addEventListener('pointerup', () => { state.keys['HeliDown'] = false; });
+      document.getElementById('t-heli-down').addEventListener('pointerleave', () => { state.keys['HeliDown'] = false; });
       document.getElementById('t-jump').addEventListener('pointerdown', () => { state.keys['Space'] = true; });
       document.getElementById('t-jump').addEventListener('pointerup', () => { state.keys['Space'] = false; });
       document.getElementById('t-fire').addEventListener('pointerdown', () => {
