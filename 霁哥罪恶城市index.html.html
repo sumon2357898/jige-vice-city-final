@@ -1632,61 +1632,107 @@
       return d ? d.name : '龍城大道';
     }
 
-    // 主線 11 關:類型輪換(步行/駕車/清場/伏擊/逃亡/限時/守點/護送/反撲/守碼頭/最終對決),難度階梯上升
+    // 主線 20 關:城市線 13 關 + 人工島線 7 關(約 1/3),總時長約 20 分鐘;劇情船/直升機免費提供
     const STORY_MISSIONS = [
-      { chapter: '主線劇情 · 第一章', title: '初來報到 · 熟悉街區', type: 'goto', reward: 1200,
+      { chapter: '主線劇情 · 第一章', title: '初來報到 · 熟悉街區', type: 'goto', reward: 50000,
         targetDistrict: '士林夜市美食街', target: { x: -4, z: 27 },
         story: '「阿輝，歡迎來到龍城！」堂口大佬鬼哥在維多利亞中央公園招呼你：「先別急著惹事，現在條子還沒盯上你。徒步走去隔壁的【士林夜市美食街】找阿明拿第一筆活動經費吧！」',
         objective: '步行前往【士林夜市美食街】金色光柱處' },
-      { chapter: '主線劇情 · 第二章', title: '街頭試駕 · 跑車送貨', type: 'goto_car', reward: 2000,
+      { chapter: '主線劇情 · 第二章', title: '街頭試駕 · 跑車送貨', type: 'goto_car', reward: 80000,
         targetDistrict: '旺角霓虹街', target: { x: -4, z: -81 },
-        story: '阿明把車鑰匙丟給你：「幹得不錯！公園旁邊停了兩輛破轎車，先湊合開，按 [F] 上車，開去【旺角霓虹街】把這批貨送到！想開好車就去公園東邊的車庫買。」（本階段尚無警察巡邏）',
+        story: '阿明把車鑰匙丟給你：「幹得不錯！公園旁邊停了兩輛破轎車，先湊合開，按 [F] 上車，開去【旺角霓虹街】把這批貨送到！好車先別想，通關主線後車庫才會開。」（本階段尚無警察巡邏）',
         objective: '駕駛任意車輛前往【旺角霓虹街】金色光柱處' },
-      { chapter: '主線劇情 · 第三章', title: '銅鑼灣的挑釁', type: 'kills', reward: 3500, targetCount: 3,
+      { chapter: '主線劇情 · 第三章', title: '銅鑼灣的挑釁', type: 'kills', reward: 120000, targetCount: 3,
         targetDistrict: '銅鑼灣掃貨區', target: { x: 58, z: -27 },
         enemies: { count: 3, hp: 60, dmg: 5, hit: 0.16, interval: 2.6, speed: 5.2 },
         story: '鬼哥打電話來罵人：「靠北喔！黑龍會的小弟跑到街上砸場子，還嗆聲說我們沒人！去【銅鑼灣掃貨區】教訓 3 個不長眼的黑龍會槍手立威！」',
         objective: '前往【銅鑼灣掃貨區】擊倒 3 名黑龍會槍手' },
-      { chapter: '主線劇情 · 第四章', title: '夜市伏擊', type: 'kills', reward: 4500, targetCount: 4,
+      { chapter: '主線劇情 · 第四章', title: '夜市伏擊', type: 'kills', reward: 150000, targetCount: 4,
         targetDistrict: '士林夜市美食街', target: { x: -4, z: 27 },
         enemies: { count: 4, hp: 75, dmg: 6, hit: 0.18, interval: 2.4, speed: 5.6 },
         story: '阿明在夜市被黑龍會堵了：「輝哥救命！他們帶了槍！」鬼哥沉聲道：「這是衝著我們來的伏擊。殺回【士林夜市美食街】，把 4 個伏兵全清掉，別讓阿明出事！」',
         objective: '殺回【士林夜市美食街】擊倒 4 名伏擊槍手' },
-      { chapter: '主線劇情 · 第五章', title: '條子大追殺', type: 'goto', reward: 6000, wanted: 2,
+      { chapter: '主線劇情 · 第五章', title: '條子大追殺', type: 'goto', reward: 200000, wanted: 2,
         targetDistrict: '蘭桂坊微醺巷', target: { x: -4, z: 81 },
         story: '「走鬼啊！」動靜鬧太大，油麻地警署正式出動警車與巡警封鎖全城！趕快飆車甩開追捕，前往【蘭桂坊微醺巷】的暗門避風頭！',
         objective: '躲避警方追捕並前往【蘭桂坊微醺巷】金色光柱' },
-      { chapter: '主線劇情 · 第六章', title: '限時送貨', type: 'timed_car', reward: 7000, timeLimit: 100, wanted: 1,
+      { chapter: '主線劇情 · 第六章', title: '限時送貨', type: 'timed_car', reward: 250000, timeLimit: 100, wanted: 1,
         targetDistrict: '深水埗鴨寮街', target: { x: -54, z: 81 },
         enemies: { count: 2, hp: 85, dmg: 7, hit: 0.20, interval: 2.3, speed: 5.8 },
         story: '避風頭的暗門老闆開價了：「這箱貨 100 秒內送到【深水埗鴨寮街】，遲到一秒都不收。黑龍會的人在那邊蹲點，你自己小心。」鬼哥拍拍你：「這單成了，堂口就認你。」',
         objective: '100 秒內駕車把貨送到【深水埗鴨寮街】光柱處' },
-      { chapter: '主線劇情 · 第七章', title: '守住堂口', type: 'defend', reward: 9000, waves: [3, 4],
+      { chapter: '主線劇情 · 第七章', title: '守住堂口', type: 'defend', reward: 300000, waves: [3, 4],
         targetDistrict: '艋舺老街堂口', target: { x: -58, z: 27 },
         enemies: { hp: 95, dmg: 8, hit: 0.21, interval: 2.2, speed: 6.0 },
         story: '黑龍會放話今晚踏平堂口。鬼哥把堂口鑰匙交給你：「阿輝，我帶人去談判，家裡交給你。守住【艋舺老街堂口】，他們會來兩波，別退一步！」',
         objective: '守住【艋舺老街堂口】，打退黑龍會兩波進攻' },
-      { chapter: '主線劇情 · 第八章', title: '阿明的抉擇', type: 'escort', reward: 10000, timeLimit: 110, wanted: 2,
+      { chapter: '主線劇情 · 第八章', title: '阿明的抉擇', type: 'escort', reward: 350000, timeLimit: 110, wanted: 2,
         targetDistrict: '油麻地警署總部', target: { x: 58, z: 27 },
         enemies: { count: 4, hp: 105, dmg: 9, hit: 0.22, interval: 2.1, speed: 6.2 },
         story: '阿明紅著眼找你：「黑龍會抓了我妹，逼我出賣堂口……我沒答應。輝哥，開車護送我去【油麻地警署總部】附近的線人那裡換人，路上他們一定攔車！」',
         objective: '駕車護送阿明前往【油麻地警署總部】光柱處（小心攔截）' },
-      { chapter: '主線劇情 · 第九章', title: '黑龍會反撲', type: 'kills', reward: 13000, targetCount: 6, wanted: 2,
+      { chapter: '主線劇情 · 第九章', title: '黑龍會反撲', type: 'kills', reward: 450000, targetCount: 6, wanted: 2,
         targetDistrict: '西門町潮流廣場', target: { x: 4, z: -27 },
         enemies: { count: 6, hp: 115, dmg: 10, hit: 0.24, interval: 2.0, speed: 6.4 },
         story: '人換回來了，黑龍會惱羞成怒，派精銳殺進【西門町潮流廣場】。鬼哥冷笑：「來得好。阿輝，這次不用留手，6 個精銳，一個都別放走。」',
         objective: '在【西門町潮流廣場】擊倒 6 名黑龍會精銳' },
-      { chapter: '主線劇情 · 第十章', title: '碼頭決戰前夜', type: 'defend', reward: 16000, waves: [4, 5], wanted: 3,
+      { chapter: '主線劇情 · 第十章', title: '碼頭決戰前夜', type: 'defend', reward: 550000, waves: [4, 5], wanted: 3,
         targetDistrict: '高雄愛河碼頭區', target: { x: 58, z: 81 },
         enemies: { hp: 130, dmg: 11, hit: 0.26, interval: 1.9, speed: 6.6 },
         story: '決戰前夜，黑龍會想先燒掉碼頭倉庫斷我們後路。阿明主動請纓跟你守夜：「輝哥，上次你救我妹，這次換我陪你守到底！」守住【高雄愛河碼頭區】，兩波死士，撐過去！',
         objective: '守住【高雄愛河碼頭區】倉庫，打退兩波死士' },
-      { chapter: '主線劇情 · 最終章', title: '龍城新話事人', type: 'boss', reward: 30000, targetCount: 4, wanted: 3,
+      { chapter: '主線劇情 · 第十一章', title: '潮流商場 · 室內清場', type: 'kills', reward: 600000, targetCount: 5, wanted: 2,
+        targetDistrict: '西門町潮流廣場', target: { x: 19, z: -11.7 }, spawnAt: { x: -340, z: -1 },
+        enemies: { count: 5, hp: 125, dmg: 11, hit: 0.25, interval: 1.95, speed: 6.5 },
+        story: '阿明的妹妹小芬在【西門町潮流商場】打工，黑龍會的人衝進店裡砸場子還堵了門。阿明急瘋了：「輝哥，小芬還在裡面！」鬼哥只說一句：「進去，把人清乾淨，別傷到小芬。」',
+        objective: '走進【西門町潮流商場】大門，在室內擊倒 5 名黑龍會槍手' },
+      { chapter: '主線劇情 · 第十二章', title: '碼頭線人 · 限時護送', type: 'escort', reward: 700000, timeLimit: 100, wanted: 2,
+        targetDistrict: '龍城碼頭', target: { x: 112, z: 27 },
+        enemies: { count: 4, hp: 135, dmg: 12, hit: 0.26, interval: 1.9, speed: 6.6 },
+        story: '小芬偷聽到大秘密：黑龍會在人工島有據點，會長黑龍坐鎮城裡，副會長黑豹守島。鬼哥拍板：「先護送小芬去【龍城碼頭】找線人阿水，他會安排船。100 秒內到，路上黑龍會一定攔！」',
+        objective: '100 秒內駕車護送小芬前往【龍城碼頭】光柱處（小心攔截）' },
+      { chapter: '主線劇情 · 第十三章', title: '龍城新話事人', type: 'boss', reward: 1200000, targetCount: 4, wanted: 3,
         targetDistrict: '信義財經中心', target: { x: 58, z: -81 },
         enemies: { count: 3, hp: 120, dmg: 11, hit: 0.26, interval: 1.9, speed: 6.6 },
         boss: { hp: 340, dmg: 13, hit: 0.28, interval: 1.7, speed: 6.8 },
         story: '黑龍會會長黑龍親自坐鎮【信義財經中心】，放話要你的命。鬼哥把堂口令牌塞給你：「打贏他，龍城就是你的。阿輝，去吧，風風光光的。」',
-        objective: '前往【信義財經中心】擊敗黑龍與他的 3 名護衛' }
+        objective: '前往【信義財經中心】擊敗黑龍與他的 3 名護衛' },
+      { chapter: '主線劇情 · 第十四章', title: '渡海登島 · 海上追擊', type: 'boat_chase', reward: 900000, timeLimit: 170,
+        targetDistrict: '人工島', target: { x: 238, z: 27 }, enemyBoats: 2,
+        enemies: { hp: 140, dmg: 12, hit: 0.26, interval: 1.9, speed: 6.6 },
+        story: '黑龍倒了，副會長黑豹帶殘部逃上人工島。線人阿水在碼頭留了免費快艇：「輝哥，船不用錢，開去島上！小心，黑龍會的快艇會在海上追你開槍！」甩掉或擊沉追兵，靠岸登島！',
+        objective: '去碼頭開免費快艇渡海登島（海上敵船追擊，可還擊擊沉）' },
+      { chapter: '主線劇情 · 第十五章', title: '登島清場', type: 'kills', reward: 1000000, targetCount: 6,
+        targetDistrict: '人工島', target: { x: 262, z: 27 },
+        enemies: { count: 6, hp: 145, dmg: 12, hit: 0.27, interval: 1.85, speed: 6.7 },
+        story: '登島了！黑豹的人守在沙灘和酒店門口。阿明在電話裡喊：「輝哥，我妹說島上倉庫藏著黑龍會全部家當！」鬼哥沉聲道：「先清掉島上 6 個守衛，站穩腳跟。」',
+        objective: '在人工島擊倒 6 名黑龍會守衛' },
+      { chapter: '主線劇情 · 第十六章', title: '守住小碼頭', type: 'defend', reward: 1100000, waves: [4, 5],
+        targetDistrict: '人工島小碼頭', target: { x: 252, z: 27 }, enemyBoats: 1,
+        enemies: { hp: 150, dmg: 13, hit: 0.27, interval: 1.85, speed: 6.7 },
+        story: '黑豹想斷你後路，派人反撲小碼頭，海上還有一艘敵船壓陣射擊。阿水喊：「輝哥，碼頭丟了我們就回不去了！」守住【人工島小碼頭】，兩波進攻，撐住！',
+        objective: '守住【人工島小碼頭】，打退兩波進攻（小心海上敵船）' },
+      { chapter: '主線劇情 · 第十七章', title: '別墅攻堅', type: 'kills', reward: 1300000, targetCount: 7,
+        targetDistrict: '人工島別墅', target: { x: 286, z: 46 },
+        enemies: { count: 7, hp: 155, dmg: 13, hit: 0.28, interval: 1.8, speed: 6.8 },
+        story: '小芬的情報沒錯，別墅就是黑豹的金庫。鬼哥笑了：「黑龍會攢了十年的錢都在那。阿輝，攻下別墅，堂口以後吃香喝辣。」島上 7 名精銳守著，硬仗！',
+        objective: '攻下人工島別墅，擊倒 7 名黑龍會精銳' },
+      { chapter: '主線劇情 · 第十八章', title: '倉庫保衛戰', type: 'defend', reward: 1500000, waves: [5, 5],
+        targetDistrict: '人工島酒店', target: { x: 272, z: 18 },
+        enemies: { hp: 160, dmg: 14, hit: 0.28, interval: 1.8, speed: 6.8 },
+        story: '別墅拿下了，黑豹狗急跳牆，要燒掉酒店倉庫同歸於盡。阿明帶人趕到島上：「輝哥，這次換我陪你守！」守住【人工島酒店】倉庫，兩波死士，一步不退！',
+        objective: '守住【人工島酒店】倉庫，打退兩波死士' },
+      { chapter: '主線劇情 · 第十九章', title: '人工島決戰', type: 'boss', reward: 2000000, targetCount: 5,
+        targetDistrict: '人工島', target: { x: 296, z: 27 },
+        enemies: { count: 4, hp: 165, dmg: 14, hit: 0.29, interval: 1.75, speed: 6.9 },
+        boss: { hp: 460, dmg: 15, hit: 0.30, interval: 1.6, speed: 7.0 },
+        story: '副會長黑豹親自坐鎮人工島，碼頭有免費快艇隨你用。鬼哥把令牌交到你手上：「打贏黑豹，龍城和這座島都是你的。阿輝，去吧。」島上決戰！',
+        objective: '在人工島擊敗黑豹與他的 4 名護衛' },
+      { chapter: '主線劇情 · 最終章', title: '樓頂降落 · 龍城話事人', type: 'heli_roof', reward: 3000000, timeLimit: 160,
+        targetDistrict: '信義財經中心', target: { x: 73, z: -81 }, roofY: 32.05, enemyBoats: 2,
+        enemies: { hp: 165, dmg: 14, hit: 0.29, interval: 1.75, speed: 6.9 },
+        story: '黑豹倒了！阿明傷勢不輕，島上停機坪有黑龍會的直升機，免費開走它。鬼哥安排了接頭人在【信義財經中心】樓頂等你：「阿輝，飛回來，降落在樓頂停機點，下飛機見接頭人，龍城話事人的位子是你的！」海上敵船會追著射擊，小心！',
+        objective: '開停機坪的免費直升機降落【信義財經中心】樓頂，下飛機見接頭人，再跳傘下去' }
     ];
 
     const WEAPONS = [
@@ -1712,6 +1758,8 @@
       missionWave: 0,
       missionActive: false,
       missionEscortSpawned: false,
+      missionPhase: 0,
+      parachuteOpen: false,
       storyDone: false,
       currentDistrict: '維多利亞中央公園',
       hp: 100,
@@ -3074,6 +3122,23 @@
       refreshHeldWeapon();
       playerMesh.position.copy(state.playerPos);
       scene.add(playerMesh);
+      // 跳傘傘衣(通用能力:高處下落按跳躍開傘)
+      const chute = new THREE.Group();
+      const canopy = new THREE.Mesh(
+        new THREE.SphereGeometry(2.6, 18, 8, 0, Math.PI * 2, 0, Math.PI * 0.45),
+        new THREE.MeshStandardMaterial({ color: 0xff2e88, roughness: 0.6, side: THREE.DoubleSide })
+      );
+      canopy.position.y = 3.4; canopy.scale.y = 0.55;
+      chute.add(canopy);
+      const lineMat = new THREE.LineBasicMaterial({ color: 0xf8fafc });
+      for (const [lx, lz] of [[-2.3, 0], [2.3, 0], [0, -2.3], [0, 2.3], [-1.6, -1.6], [1.6, 1.6]]) {
+        const lg = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(lx, 3.1, lz), new THREE.Vector3(0, 1.5, 0)]);
+        chute.add(new THREE.Line(lg, lineMat));
+      }
+      chute.visible = false;
+      playerMesh.add(chute);
+      window.__chuteMesh = chute;
 
       muzzleLight = new THREE.PointLight(0xfef08a, 0, 10);
       scene.add(muzzleLight);
@@ -3591,14 +3656,20 @@
       { key: 'sports-red',      type: 'sports',     name: '紅色跑車',   color: 0xd61f2c, price: 4000000, speed: 21 },
     ];
     const GARAGE_POS = { x: 81, z: 27 }; // 公園東側街區中心
+    // 劇情載具門控:劇情未通關時,已購車/船/直升機不顯示、購買頁禁用;通關後顯示+開放。
+    // 自由/聯機不受影響。任務免費船/直升機是劇情道具,不走已購邏輯。
+    function storyVehiclesLocked() {
+      return state.gameMode === 'story' && !state.storyDone;
+    }
+    window.__storyVehiclesLocked = storyVehiclesLocked;
     const garageCars = new Map(); // key -> car object
     function garageSlot(i) {
       const row = Math.floor(i / 10), col = i % 10;
       return { x: GARAGE_POS.x - 15.3 + col * 3.4, z: GARAGE_POS.z + (row === 0 ? -9 : 9), yaw: row === 0 ? 0 : Math.PI }; // 車頭朝中央走道,車寬不重疊
     }
     // 每局/購買後:已購車輛在車庫固定車位整齊擺放(開走/撞壞的下一局恢復)
-    function layoutGarageCars(ownedKeys) {
-      const owned = new Set(ownedKeys || []);
+    function layoutGarageCars(ownedKeys, forceLocked) {
+      const owned = (forceLocked || storyVehiclesLocked()) ? new Set() : new Set(ownedKeys || []);
       for (const [key, car] of [...garageCars]) {
         if (state.inCar === car) { car.speed = 0; exitCar(); }
         scene.remove(car.mesh);
@@ -3638,8 +3709,9 @@
         const idx = cars.indexOf(cur); if (idx >= 0) cars.splice(idx, 1);
       }
       ownedBoats = []; ownedHelis = [];
-      const boatCount = user ? (user.boatCount != null ? user.boatCount : (user.boatOwned ? 1 : 0)) : 0;
-      const heliCount = user ? (user.heliCount != null ? user.heliCount : (user.heliOwned ? 1 : 0)) : 0;
+      const locked = (opts && opts.locked) || storyVehiclesLocked();
+      const boatCount = locked ? 0 : (user ? (user.boatCount != null ? user.boatCount : (user.boatOwned ? 1 : 0)) : 0);
+      const heliCount = locked ? 0 : (user ? (user.heliCount != null ? user.heliCount : (user.heliOwned ? 1 : 0)) : 0);
       // 岛边泊位数:>=2 艘时 1 艘;在岛上刚买船(opts.boatAtIsland)时当场停岛边
       const islandBoats = boatCount === 0 ? 0 : (opts && opts.boatAtIsland) ? 1 : (boatCount >= 2 ? 1 : 0);
       for (let i = 0; i < boatCount - islandBoats; i++) {
@@ -4034,7 +4106,7 @@
     }
 
     function fireWeapon() {
-      if (state.inCar || state.wasted || state.reloading || state.fireCooldown > 0) return;
+      if ((state.inCar && state.inCar.type !== 'boat' && state.inCar.type !== 'heli') || state.wasted || state.reloading || state.fireCooldown > 0) return;
       if (state.currentWep === 3) {
         throwGrenade();
         return;
@@ -4310,6 +4382,7 @@
       }
       const m = STORY_MISSIONS[state.missionIdx];
       const targetPt = getMissionTarget(m);
+      if (targetPt.x > 134 || state.playerPos.x > 134) { gpsRoute = []; return; } // 海上/小島不畫道路箭頭,看光柱+小地圖
       gpsRoute = computeGPSRoute(state.playerPos, targetPt);
 
       // Place blue long arrows along the road segments of gpsRoute
@@ -4463,7 +4536,7 @@
       }
       const m = STORY_MISSIONS[state.missionIdx];
       const pt = getMissionTarget(m);
-      missionBeacon.position.set(pt.x, 14, pt.z);
+      missionBeacon.position.set(pt.x, (m.roofY || 0) + 14, pt.z);
       missionBeacon.visible = true;
       refreshGPSNavigation();
     }
@@ -4487,11 +4560,20 @@
     function spawnGangEnemy(x, z, cfg, isBoss) {
       const res = buildHumanoid(isBoss ? 0x111111 : 0x7f1d1d, 0x1f2937, true, false, false);
       if (isBoss) res.group.scale.setScalar(1.18);
-      res.group.position.set(THREE.MathUtils.clamp(x, -WORLD_LIMIT, 116), 0, THREE.MathUtils.clamp(z, -WORLD_LIMIT, WORLD_LIMIT));
+      const zone = x >= 241 ? 'island' : 'city';
+      if (zone === 'island') {
+        x = THREE.MathUtils.clamp(x, 252, 318); z = THREE.MathUtils.clamp(z, -6, 60);
+      } else if (x < -200) { // 可進入大樓室內
+        x = THREE.MathUtils.clamp(x, -348, -332); z = THREE.MathUtils.clamp(z, -200, 200);
+      } else {
+        x = THREE.MathUtils.clamp(x, -WORLD_LIMIT, 116); z = THREE.MathUtils.clamp(z, -WORLD_LIMIT, WORLD_LIMIT);
+      }
+      res.group.position.set(x, terrainHeightAt(x, z), z);
       resolveCircleAABB(res.group.position, 0.45, 0);
+      if (zone === 'island') snapNPCToLand({ mesh: res.group, zone });
       scene.add(res.group);
       npcs.push({
-        isPolice: false, isGang: true, isBoss: !!isBoss, missionEnemy: true, zone: 'city',
+        isPolice: false, isGang: true, isBoss: !!isBoss, missionEnemy: true, zone,
         mesh: res.group, limbs: res,
         hp: cfg.hp, maxHp: cfg.hp, dmg: cfg.dmg, hitChance: cfg.hit, shootInterval: cfg.interval,
         yaw: Math.random() * Math.PI * 2, speed: cfg.speed,
@@ -4501,21 +4583,103 @@
     }
     function clearMissionEnemies() {
       for (let i = npcs.length - 1; i >= 0; i--) {
-        if (npcs[i].missionEnemy) { scene.remove(npcs[i].mesh); npcs.splice(i, 1); }
+        if (npcs[i].missionEnemy || npcs[i].isContact) { scene.remove(npcs[i].mesh); npcs.splice(i, 1); }
       }
     }
-    function spawnMissionWave(m, count) {
+    // 結局接頭人:樓頂等玩家下飛機走近(鬼哥親自接應)
+    function spawnRoofContact(m) {
       const pt = getMissionTarget(m);
+      const res = buildHumanoid(0x111827, 0xf5c542, false, false, false);
+      res.group.position.set(pt.x + 4.5, m.roofY || 0, pt.z);
+      res.group.rotation.y = -Math.PI / 2;
+      scene.add(res.group);
+      npcs.push({
+        isPolice: false, isGang: false, isBoss: false, missionEnemy: false, isContact: true, zone: 'city',
+        mesh: res.group, limbs: res, hp: 9999, maxHp: 9999, dmg: 0, hitChance: 0, shootInterval: 99,
+        yaw: -Math.PI / 2, speed: 0, walkPhase: 0, turnTimer: 99,
+        shootCooldown: 99, fleeing: false, hitFlash: 0, dead: false, roofY: m.roofY || 0
+      });
+    }
+    function spawnMissionWave(m, count) {
+      const pt = m.spawnAt || getMissionTarget(m);
       for (let i = 0; i < count; i++) {
         const ang = (i / Math.max(1, count)) * Math.PI * 2 + Math.random() * 0.6;
-        const r = 12 + Math.random() * 7;
+        const r = m.spawnAt ? 4 + Math.random() * 3 : 12 + Math.random() * 7;
         spawnGangEnemy(pt.x + Math.sin(ang) * r, pt.z + Math.cos(ang) * r, m.enemies, false);
       }
+    }
+    // ===== 劇情免費載具:任務船(碼頭+島邊各一艘)/任務直升機,免費不算已購 =====
+    let missionVehicles = [];
+    function clearMissionVehicles() {
+      for (const c of missionVehicles) {
+        if (state.inCar === c) { c.speed = 0; exitCar(); }
+        scene.remove(c.mesh);
+        const idx = cars.indexOf(c); if (idx >= 0) cars.splice(idx, 1);
+      }
+      missionVehicles = [];
+    }
+    window.__clearMissionVehicles = clearMissionVehicles;
+    window.__missionVehicles = () => missionVehicles;
+    function spawnMissionBoat(x, z, yaw) {
+      const b = addCar(x, z, yaw, '堂口快艇（劇情免費）', 0xf97316, 19, false, false, false, 'boat');
+      b.missionBoat = true; b.berth = { x, z, yaw };
+      missionVehicles.push(b);
+      return b;
+    }
+    function spawnMissionHeli() {
+      const h = addCar(HELIPAD.x, HELIPAD.z, HELIPAD.yaw, '黑龍會直升機（劇情免費）', 0x334155, 26, false, false, false, 'heli');
+      h.alt = terrainHeightAt(HELIPAD.x, HELIPAD.z); h.mesh.position.y = h.alt;
+      h.missionHeli = true;
+      missionVehicles.push(h);
+      return h;
+    }
+    // ===== 水上敵船追擊:海上追玩家開槍,耐久歸零爆炸沉沒,只在水域活動 =====
+    let enemyBoats = [];
+    function clearEnemyBoats() {
+      for (const c of enemyBoats) {
+        scene.remove(c.mesh);
+        const idx = cars.indexOf(c); if (idx >= 0) cars.splice(idx, 1);
+      }
+      enemyBoats = [];
+    }
+    window.__enemyBoats = () => enemyBoats;
+    function spawnEnemyBoats(count, cfg) {
+      clearEnemyBoats();
+      const spots = [[178, 2], [178, 52], [205, 27], [160, 27]];
+      for (let i = 0; i < count; i++) {
+        const [x, z] = spots[i % spots.length];
+        const b = addCar(x, z, -Math.PI / 2, '黑龍會敵船', 0x7f1d1d, 17.5, false, false, false, 'boat');
+        b.enemyBoat = true;
+        b.hp = b.maxHp = 260;
+        b.shootCooldown = 1.5 + i;
+        b.boatDmg = cfg ? cfg.dmg : 12;
+        // 船上槍手(視覺):站在甲板上
+        for (const oz of [-2.2, 1.8]) {
+          const crew = buildHumanoid(0x7f1d1d, 0x1f2937, true, false, false);
+          crew.group.position.set(0, 1.05, oz);
+          crew.group.scale.setScalar(0.92);
+          b.mesh.add(crew.group);
+        }
+        enemyBoats.push(b);
+      }
+      if (count > 0) showToast('🚤 黑龍會敵船在海上追擊！可還擊擊沉');
     }
     function setupMission() {
       if (state.gameMode !== 'story' || state.storyDone || state.missionIdx >= STORY_MISSIONS.length) return;
       const m = STORY_MISSIONS[state.missionIdx];
       clearMissionEnemies();
+      clearMissionVehicles();
+      clearEnemyBoats();
+      // 小島線(第十四章起):碼頭+島邊各一艘免費任務船,死亡重試也重新提供
+      if (state.missionIdx >= 13) {
+        spawnMissionBoat(BOAT_BERTH.x, BOAT_BERTH.z, BOAT_BERTH.yaw);
+        spawnMissionBoat(ISLAND_BERTH.x, ISLAND_BERTH.z, ISLAND_BERTH.yaw);
+      }
+      if (m.type === 'heli_evac' || m.type === 'heli_roof') spawnMissionHeli();
+      state.missionPhase = 0;
+      updateStoryMission._bigTextShown = false;
+      if (m.type === 'heli_roof') spawnRoofContact(m);
+      if (m.enemyBoats) spawnEnemyBoats(m.enemyBoats, m.enemies);
       state.missionKills = 0;
       state.missionWave = 0;
       state.missionTimer = m.timeLimit || 0;
@@ -4547,6 +4711,7 @@
       if (!state.missionActive) return;
       state.missionActive = false;
       clearMissionEnemies();
+      clearEnemyBoats();
       state.missionKills = 0;
       state.missionWave = 0;
       showToast('❌ ' + reason + '，重新挑戰本關！');
@@ -4582,7 +4747,7 @@
       if (!m) return;
       if (m.timeLimit) {
         state.missionTimer -= dt;
-        if (state.missionTimer <= 0) { failMission('時間到，貨沒送到'); return; }
+        if (state.missionTimer <= 0) { failMission(m.type === 'boat_chase' ? '時間到，沒能登島' : m.type === 'heli_evac' ? '時間到，阿明撐不住了' : m.type === 'heli_roof' ? '時間到，沒能降落樓頂' : '時間到，貨沒送到'); return; }
         if (Math.ceil(state.missionTimer) !== updateStoryMission._lastSec) {
           updateStoryMission._lastSec = Math.ceil(state.missionTimer);
           updateHUD();
@@ -4598,12 +4763,67 @@
       if (m.type === 'goto' || ((m.type === 'goto_car' || m.type === 'timed_car' || m.type === 'escort') && state.inCar)) {
         if (dist < (m.type === 'goto' ? 7 : 9)) advanceMission();
       }
+      if (m.type === 'boat_chase') {
+        const sunkAll = enemyBoats.length > 0 && enemyBoats.every(b => b.dead);
+        if ((state.inCar && state.inCar.type === 'boat' && dist < 13) || sunkAll) advanceMission();
+      }
+      if (m.type === 'heli_evac') {
+        if (state.inCar && state.inCar.type === 'heli' && dist < 15 && state.inCar.alt < 9) advanceMission();
+      }
+      if (m.type === 'heli_roof') {
+        // 階段一:樓頂降落判定(水平進光柱 + 高度貼住樓頂 alt≈roofY)
+        if (state.missionPhase === 0 && state.inCar && state.inCar.type === 'heli' && dist < 9 &&
+            state.inCar.alt >= (m.roofY || 0) - 0.5 && state.inCar.alt <= (m.roofY || 0) + 1.6) {
+          state.missionPhase = 1;
+          showToast('🚁 已降落樓頂！下飛機，走近接頭人');
+          document.getElementById('mission-obj').textContent = '下飛機，走近樓頂接頭人';
+        }
+        // 階段二:下飛機走近接頭人(鬼哥親自接應) -> 階段三跳傘
+        if (state.missionPhase === 1 && !state.inCar) {
+          const contact = npcs.find(n => n.isContact && !n.dead);
+          if (contact && state.playerPos.distanceTo(contact.mesh.position) < 4.5 &&
+              state.playerPos.y > (m.roofY || 0) - 3) {
+            state.missionPhase = 2;
+            showToast('🤝 接頭人竟是鬼哥！「阿輝，從樓頂跳傘下去，龍城在下面等你！」');
+            document.getElementById('mission-obj').textContent = '從樓頂跳傘下去（下落按跳躍開傘，搖杆控方向）';
+          }
+        }
+        // 階段三:跳傘下落(空中顯示「完成主線」大字),落地通關結算
+        if (state.missionPhase === 2 && !state.inCar) {
+          if (!state.parachuteOpen && !state.onGround && state.playerVelY < -3 &&
+              state.playerPos.y < (m.roofY || 0) - 4) {
+            state.parachuteOpen = true; // 結局跳傘自動開傘,不卡關
+            if (window.__chuteMesh) window.__chuteMesh.visible = true;
+          }
+          if (state.parachuteOpen && !updateStoryMission._bigTextShown) {
+            updateStoryMission._bigTextShown = true;
+            let big = document.getElementById('story-complete-big');
+            if (!big) {
+              big = document.createElement('div');
+              big.id = 'story-complete-big';
+              big.textContent = '完成主線';
+              big.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;' +
+                'font-size:15vw;font-weight:900;letter-spacing:0.08em;color:#f5c542;z-index:9999;pointer-events:none;' +
+                'text-shadow:0 0 18px #ff2e88,0 0 46px #f5c542,0 4px 0 #7c2d12;font-family:"PingFang SC","Microsoft YaHei",sans-serif;';
+              document.body.appendChild(big);
+            }
+            big.style.display = 'flex';
+            // 大字停留整個跳傘下落,落地結算時隱藏
+          }
+          if (state.onGround && state.playerPos.y < 3) {
+            const big = document.getElementById('story-complete-big');
+            if (big) big.style.display = 'none';
+            advanceMission();
+          }
+        }
+      }
     }
 
     function advanceMission() {
       const m = STORY_MISSIONS[state.missionIdx];
       state.missionActive = false;
       clearMissionEnemies();
+      clearEnemyBoats();
       state.cash += m.reward;
       AudioSys.playMission();
       showToast(`任務完成！獲得 $${m.reward}`);
@@ -4612,7 +4832,18 @@
       state.missionWave = 0;
       if (state.missionIdx >= STORY_MISSIONS.length) {
         state.storyDone = true;
+        clearMissionVehicles();
         showToast('恭喜通關主線！稱號解鎖：龍城話事人');
+        setTimeout(() => showToast('🔓 車庫/碼頭/停機坪已解鎖，已購載具全部顯示！'), 1200);
+        if (window.__refreshOwnedLayout) window.__refreshOwnedLayout();
+        setTimeout(() => {
+          state.paused = true;
+          document.getElementById('story-chapter').textContent = '主線劇情 · 尾聲';
+          document.getElementById('story-heading').textContent = '龍城話事人';
+          document.getElementById('story-body').textContent = '你走下直升機，樓頂的接頭人轉過身——竟然是鬼哥親自來接應！鬼哥拍著你的肩：「阿輝，從今天起，你就是龍城話事人。」阿明拄著拐杖笑：「輝哥，島和城都是咱們的了！」小芬舉起手機：「來，拍張照，霁哥出品！」——主線通關，車庫、碼頭、停機坪全部解鎖，自由探索龍城吧！';
+          document.getElementById('story-goal-box').textContent = '👑 主線 20 關全通關！已購車/船/直升機全部顯示，購買開放。';
+          document.getElementById('story-modal').style.display = 'flex';
+        }, 1400);
       } else {
         setTimeout(() => openStoryModal(), 900);
       }
@@ -4699,6 +4930,25 @@
       car.mesh.traverse(obj => {
         if (obj.isMesh) obj.material = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 1 });
       });
+      if (car.enemyBoat) {
+        showToast('💥 敵船被擊沉了！');
+        setTimeout(() => { // 沉沒:慢慢下沉後移除
+          scene.remove(car.mesh);
+          const idx = cars.indexOf(car); if (idx >= 0) cars.splice(idx, 1);
+          const ei = enemyBoats.indexOf(car); if (ei >= 0) enemyBoats.splice(ei, 1);
+        }, 2500);
+      }
+      if (car.missionBoat || car.missionHeli) {
+        // 劇情免費載具炸了:堂口再送一輛到原泊位/停機坪,不卡關
+        const wasBoat = car.missionBoat, berth = car.berth;
+        const mi = missionVehicles.indexOf(car); if (mi >= 0) missionVehicles.splice(mi, 1);
+        showToast(wasBoat ? '💥 任務快艇炸了，堂口又送來一艘到泊位' : '💥 任務直升機炸了，停機坪又停了一架');
+        setTimeout(() => {
+          if (state.gameMode !== 'story' || state.storyDone) return;
+          if (wasBoat && berth) spawnMissionBoat(berth.x, berth.z, berth.yaw);
+          else if (!wasBoat) spawnMissionHeli();
+        }, 1500);
+      }
       // 已购车辆爆炸 = 失去这辆车:服务器移除,下一局车库不再出现,想开重新买
       if (car.vesselKey) {
         const kind = car.vesselKey;
@@ -5120,7 +5370,7 @@
       }
 
       const sprint = state.keys['ShiftLeft'] || state.keys['ShiftRight'];
-      const speed = sprint ? 11.5 : 6.5;
+      const speed = state.parachuteOpen ? 9.5 : (sprint ? 11.5 : 6.5);
 
       const fwd = new THREE.Vector3(-Math.sin(state.camYaw), 0, -Math.cos(state.camYaw));
       const right = new THREE.Vector3(Math.cos(state.camYaw), 0, -Math.sin(state.camYaw));
@@ -5139,22 +5389,35 @@
         state.walkPhase = 0;
       }
 
-      // Jump / Gravity
+      // Jump / Gravity / 跳傘(通用:高處下落時按跳躍開傘,搖杆控方向,落地安全收傘)
       if (state.keys['Space'] && state.onGround) {
         state.playerVelY = 7.8;
         state.onGround = false;
       }
       const prevY = state.playerPos.y;
-      state.playerVelY -= 20 * dt;
+      const groundBelow = supportHeightAt(state.playerPos.x, state.playerPos.z, prevY);
+      if (!state.parachuteOpen && !state.onGround && state.playerVelY < -3 &&
+          prevY - groundBelow > 6 && state.keys['Space']) {
+        state.parachuteOpen = true;
+        if (window.__chuteMesh) window.__chuteMesh.visible = true;
+        showToast('🪂 跳傘開傘！搖杆控制方向');
+      }
+      if (state.parachuteOpen) {
+        state.playerVelY = Math.max(state.playerVelY - 14 * dt, -3.2); // 緩降
+      } else {
+        state.playerVelY -= 20 * dt;
+      }
       state.playerPos.y += state.playerVelY * dt;
       const groundY = supportHeightAt(state.playerPos.x, state.playerPos.z, prevY);
       if (state.playerPos.y < -5) { // 防穿地保險:任何墜落點都拉回地面,不穿出世界
         state.playerPos.y = terrainHeightAt(state.playerPos.x, state.playerPos.z);
         state.playerVelY = 0; state.onGround = true;
+        if (state.parachuteOpen) { state.parachuteOpen = false; if (window.__chuteMesh) window.__chuteMesh.visible = false; }
       } else if (state.playerPos.y <= groundY && prevY >= groundY - 0.75) {
         state.playerPos.y = groundY;
         state.playerVelY = 0;
         state.onGround = true;
+        if (state.parachuteOpen) { state.parachuteOpen = false; if (window.__chuteMesh) window.__chuteMesh.visible = false; showToast('🪂 安全落地！'); }
       } else if (state.playerPos.y > groundY + 0.02) {
         state.onGround = false;
       }
@@ -5367,6 +5630,34 @@
             document.getElementById('veh-fuel-num').textContent = Math.ceil(c.fuel) + '%';
             document.getElementById('btn-use-fuel').style.display = c.type === 'bicycle' ? 'none' : 'block';
           }
+        } else if (c.enemyBoat) {
+          // 水上敵船:海上追玩家開槍,只在水域活動(resolveVehicleBody 擋碼頭/島)
+          const toP = state.playerPos.clone().sub(c.mesh.position); toP.y = 0;
+          const distP = toP.length();
+          const playerAtSea = !isLandAt(state.playerPos.x, state.playerPos.z) ||
+            (state.inCar && (state.inCar.type === 'boat' || state.inCar.type === 'heli'));
+          if ((playerAtSea || state.missionActive) && distP < 150) {
+            const targetYaw = Math.atan2(toP.x, toP.z);
+            let diff = targetYaw - c.mesh.rotation.y;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            c.mesh.rotation.y += THREE.MathUtils.clamp(diff, -1.6 * dt, 1.6 * dt);
+            c.speed = distP > 24 ? 16.5 : (distP < 14 ? -3 : 4);
+            c.shootCooldown -= dt;
+            if (c.shootCooldown <= 0 && distP < 42) {
+              c.shootCooldown = 1.9 + Math.random() * 0.7;
+              AudioSys.playShot(0);
+              const start = c.mesh.position.clone().add(new THREE.Vector3(0, 2.2, 0));
+              const end = state.playerPos.clone().add(new THREE.Vector3((Math.random()-0.5)*2.4, 1.2, (Math.random()-0.5)*2.4));
+              spawnTracer(start, end);
+              if (Math.random() < 0.30) {
+                if (state.inCar) { damageCar(state.inCar, c.boatDmg * 3); takeDamage(Math.ceil(c.boatDmg / 3), '你在海上追擊中倒下了'); }
+                else takeDamage(c.boatDmg, '你在海上追擊中倒下了');
+              }
+            }
+          } else {
+            c.speed *= Math.pow(0.2, dt); // 玩家上岸就停在海上等,不追上陸地
+          }
         } else if (c.aiDrive) {
           if (c.isPolice && state.wanted >= 1) {
             // Police cruiser actively chases the player!
@@ -5511,6 +5802,7 @@
     function updateNPCs(dt) {
       for (const n of npcs) {
         if (n.dead) continue;
+        if (n.isContact) { n.mesh.position.y = n.roofY; n.mesh.rotation.y = n.yaw; continue; }
         const npcStart = n.mesh.position.clone();
         const distToPlayer = n.mesh.position.distanceTo(state.playerPos);
 
@@ -5779,7 +6071,7 @@
         else ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
         ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
       };
-      if (!state.storyDone && STORY_MISSIONS[state.missionIdx] && STORY_MISSIONS[state.missionIdx].type !== 'kills') {
+      if (!state.storyDone && STORY_MISSIONS[state.missionIdx] && state.gameMode === 'story') {
         const pt = getMissionTarget(STORY_MISSIONS[state.missionIdx]);
         drawEdgePoint(pt.x, pt.z, '#f5c542', false);
       }
@@ -5956,7 +6248,7 @@
       for (const def of enterables) icon(def.door.x, def.door.z, '#f472b6', '門'); // 可進入大樓
       const policePt = getDistrictCenter('油麻地警署總部');
       icon(policePt.x, policePt.z, '#38bdf8', '★');
-      if (!state.storyDone && STORY_MISSIONS[state.missionIdx] && STORY_MISSIONS[state.missionIdx].type !== 'kills') {
+      if (!state.storyDone && STORY_MISSIONS[state.missionIdx] && state.gameMode === 'story') {
         const pt = getMissionTarget(STORY_MISSIONS[state.missionIdx]);
         ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 4;
         ctx.beginPath(); ctx.arc(X(pt.x), Z(pt.z), 15, 0, Math.PI * 2); ctx.stroke();
@@ -6283,6 +6575,7 @@
         }
       };
       const toggleGarage = (open) => {
+        if (open && storyVehiclesLocked()) { showToast('🔒 劇情未通關，車庫買車通關主線後解鎖'); return; }
         state.garageOpen = open;
         state.paused = open;
         document.getElementById('garage-modal').style.display = open ? 'flex' : 'none';
@@ -6350,7 +6643,11 @@
         const inside = !state.inCar &&
           state.playerPos.x > GARAGE_POS.x - 19 && state.playerPos.x < GARAGE_POS.x + 19 &&
           state.playerPos.z > GARAGE_POS.z - 19 && state.playerPos.z < GARAGE_POS.z + 19;
-        if (inside && !garageInside) { garageInside = true; toggleGarage(true); }
+        if (inside && !garageInside) {
+          garageInside = true;
+          if (storyVehiclesLocked()) showToast('🔒 劇情未通關，車庫買車通關主線後解鎖');
+          else toggleGarage(true);
+        }
         else if (!inside) garageInside = false;
       };
       // ===== 碼頭買船 / 人工島買直升機 =====
@@ -6401,6 +6698,7 @@
         }
       };
       const toggleMarina = (place) => {
+        if (place && storyVehiclesLocked()) { showToast('🔒 劇情未通關，買船/買直升機通關主線後解鎖（任務船免費）'); return; }
         marinaOpen = !!place;
         state.paused = marinaOpen;
         document.getElementById('marina-modal').style.display = marinaOpen ? 'flex' : 'none';
@@ -6422,7 +6720,11 @@
           else if (px > 239 && px < 256 && pz > 14 && pz < 40) place = 'islanddock';
           else if (px > 288 && px < 318 && pz > 12 && pz < 42) place = 'island';
         }
-        if (place && place !== marinaInside) { marinaInside = place; toggleMarina(place); }
+        if (place && place !== marinaInside) {
+          marinaInside = place;
+          if (storyVehiclesLocked()) showToast('🔒 劇情未通關，買船/買直升機通關主線後解鎖（任務船免費）');
+          else toggleMarina(place);
+        }
         else if (!place) marinaInside = '';
       };
       // 船/直升機爆炸:通知伺服器移除所有權
@@ -6610,8 +6912,22 @@
           navigator.sendBeacon('/api/cash', new Blob([JSON.stringify({ delta })], { type: 'application/json' }));
         }
       });
+      window.__refreshOwnedLayout = (forceLocked) => {
+        if (accountUser) { layoutGarageCars(accountUser.ownedCars || [], forceLocked); layoutOwnedVessels(accountUser, { locked: !!forceLocked }); }
+      };
       function renderAccount() {
         if (accountUser) {
+          // 舊版 11 關通關存檔遷移:新主線 20 關,從第十四章小島線繼續(門控隨之生效)
+          if (accountUser.storyDone && (accountUser.missionIdx || 0) < STORY_MISSIONS.length) {
+            accountUser.missionIdx = Math.max(accountUser.missionIdx || 0, 13);
+            accountUser.storyDone = false;
+            state.missionIdx = accountUser.missionIdx;
+            state.storyDone = false;
+            if (window.__saveStory) window.__saveStory();
+          } else if (!state.started) {
+            state.missionIdx = Math.min(accountUser.missionIdx || 0, STORY_MISSIONS.length);
+            state.storyDone = !!accountUser.storyDone;
+          }
           layoutGarageCars(accountUser.ownedCars || []); layoutOwnedVessels(accountUser);
           refreshFuelBtn();
           document.getElementById('account-name').textContent = accountUser.username;
@@ -6687,6 +7003,8 @@
           state.missionIdx = 0;
           state.storyDone = false;
           state.missionKills = 0;
+          if (window.__clearMissionVehicles) window.__clearMissionVehicles();
+          if (window.__refreshOwnedLayout) window.__refreshOwnedLayout(true);
           applyAccountCash();
           showToast('📖 剧情存档已重置回第一章');
         } catch (e) { showToast('重置失败，检查网络后重试'); }
@@ -6970,9 +7288,15 @@
         }
         AudioSys.init();
         resetViewAndControls();
-        if (accountUser) { layoutGarageCars(accountUser.ownedCars || []); layoutOwnedVessels(accountUser); layoutOwnedVessels(accountUser); } // 每局車庫/泊位/停機坪自動擺齊
+        if (window.__clearMissionVehicles) window.__clearMissionVehicles(); // 任務載具不殘留到下一局/通關後
         const switchingToFree = (mode === 'free' || mode === 'online') && (!state.started || (state.gameMode !== 'free' && state.gameMode !== 'online'));
         state.gameMode = mode;
+        if (mode === 'story' && accountUser) {
+          state.missionIdx = Math.min(accountUser.missionIdx || 0, STORY_MISSIONS.length);
+          state.storyDone = !!accountUser.storyDone || state.missionIdx >= STORY_MISSIONS.length;
+        }
+        // 每局車庫/泊位/停機坪自動擺齊(劇情未通關時門控隱藏已購載具)
+        if (accountUser) { layoutGarageCars(accountUser.ownedCars || []); layoutOwnedVessels(accountUser); }
         const firstStory = !state.started && mode === 'story';
         state.started = true;
         state.paused = false;
@@ -6989,10 +7313,7 @@
           if (mode === 'online') { startOnlinePresence(); showToast('已進入聯機模式 ONLINE'); }
           else showToast('已進入自由模式 FREE ROAM');
         } else {
-          if (accountUser) {
-            state.missionIdx = Math.min(accountUser.missionIdx || 0, STORY_MISSIONS.length);
-            state.storyDone = !!accountUser.storyDone || state.missionIdx >= STORY_MISSIONS.length;
-          } else if (firstStory) {
+          if (!accountUser && firstStory) {
             state.missionIdx = 0;
             state.storyDone = false;
           }
