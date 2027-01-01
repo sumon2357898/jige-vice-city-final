@@ -1557,6 +1557,7 @@
     function isLandAt(x, z) {
       if (x <= SEA_X) return true;
       if (x <= 134 && z >= 14 && z <= 40) return true;        // 碼頭棧橋
+      if (x >= 241 && x <= 251 && z >= 18 && z <= 36) return true; // 島上小碼頭
       if (x >= 247 && x <= 326 && z >= -14 && z <= 68) return true; // 人工島
       return false;
     }
@@ -1569,12 +1570,16 @@
       }
       if (x >= 241 && x <= 251 && z >= 18 && z <= 36) return 0.8;  // 島上小碼頭
       if (x >= 106 && x <= 134 && z >= 15 && z <= 39) return 0.8;  // 碼頭棧橋
+      if (x >= 62 && x <= 100 && z >= 8 && z <= 46) return 0.3;    // 車庫地板
       if (x >= 108 && x <= 124) return 0.3;                        // 海岸沙灘
       return 0;
     }
-    function supportHeightAt(x, z) {
+    // belowY:只算不高於當前高度+台階容差的屋頂——車庫裡的人頭頂是屋頂(7.55),
+    // 舊版把屋頂當地面,人物 y<地面又落不上去,無限墜落穿出世界
+    function supportHeightAt(x, z, belowY) {
       let y = terrainHeightAt(x, z);
       for (const r of roofs) {
+        if (belowY !== undefined && r.y > belowY + 0.75) continue;
         if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ && r.y > y) y = r.y;
       }
       return y;
@@ -3547,7 +3552,7 @@
       suv:        { radius: 1.95, npcDist: 2.35, accel: 7.5, turn: 1.0,  reverse: 5, engine: true, hl: 2.5, hw: 1.05 },
       motorcycle: { radius: 0.9,  npcDist: 1.25, accel: 13.5, turn: 1.9, reverse: 4, engine: true, twoWheel: true, hl: 1.1, hw: 0.35 },
       bicycle:    { radius: 0.7,  npcDist: 1.05, accel: 4.6,  turn: 1.65, reverse: 2, engine: false, twoWheel: true, hl: 1.0, hw: 0.3 },
-      boat:       { radius: 2.6,  npcDist: 3.0,  accel: 6.0,  turn: 0.85, reverse: 4, engine: true, hl: 5.6, hw: 1.7 },
+      boat:       { radius: 2.6,  npcDist: 3.0,  accel: 6.0,  turn: 0.85, reverse: 4, engine: true, hl: 6.4, hw: 1.75 },
       heli:       { radius: 2.4,  npcDist: 3.0,  accel: 9.0,  turn: 1.1,  reverse: 6, engine: true, hl: 3.4, hw: 1.5 }
     };
 
@@ -3778,9 +3783,14 @@
       const y = c.type === 'heli' ? c.alt : 0;
       const fx = Math.sin(yaw), fz = Math.cos(yaw);
       const off = Math.max(0, c.hl - c.hw);
-      const circles = c.hl > 4 ? [-off, 0, off] : [-off, off];
-      const r = c.hw + 0.08;
+      const r = c.hw + (c.type === 'boat' ? 0.35 : 0.08); // 船體斜角靠岸時圓間仍有小縫,加大半徑兜住船角
+      // 圓間距 <= r*0.9,圓與圓之間不留縫(舊版船頭/車角能從縫裡穿牆)
+      const nSeg = Math.max(1, Math.ceil(off / (r * 0.9)));
+      const circles = [];
+      for (let i = -nSeg; i <= nSeg; i++) circles.push(off * i / nSeg);
       let pushed = 0;
+      const passes = (c.type === 'boat' || c.type === 'heli') ? 2 : 1;
+      for (let pass = 0; pass < passes; pass++)
       for (const o of circles) {
         const tmp = { x: pos.x + fx * o, z: pos.z + fz * o, y };
         const bx = tmp.x, bz = tmp.z;
@@ -3824,6 +3834,34 @@
       person.x = c.mesh.position.x + nlx * fz + nlz * fx;
       person.z = c.mesh.position.z - nlx * fx + nlz * fz;
       return Math.min(pushX, pushZ);
+    }
+    // NPC 絕不站水面:不在陸地/不在自己活動區就吸附回最近岸邊(擊退/推擠/追擊都走這裡)
+    function snapNPCToLand(n) {
+      const p = n.mesh.position;
+      const zoneBad = n.zone === 'island'
+        ? (p.x < 241 || p.x > 324 || p.z < -12 || p.z > 66)
+        : (p.x > 134); // 城市 NPC 不過海(碼頭棧橋 x<=134 可以上)
+      if (isLandAt(p.x, p.z) && !zoneBad) return false;
+      if (n.zone === 'island') {
+        if (p.x < 200) { p.x = 260; p.z = 27; }
+        else if (p.z >= 18 && p.z <= 36) p.x = Math.max(p.x, 243); // 島上小碼頭
+        else { p.x = Math.max(p.x, 250); p.z = THREE.MathUtils.clamp(p.z, -10, 64); }
+      } else if (p.x >= 200) { p.x = 120; p.z = 27; } // 城市 NPC 不知怎的到了對岸,送回碼頭
+      else if (p.z >= 15 && p.z <= 39) p.x = Math.min(p.x, 132); // 碼頭棧橋東緣
+      else p.x = Math.min(p.x, 118); // 海岸線以西
+      resolveCircleAABB(p, 0.45, 0);
+      if (!isLandAt(p.x, p.z)) { const fb = n.zone === 'island' ? [260, 27] : [100, 27]; p.x = fb[0]; p.z = fb[1]; }
+      p.y = terrainHeightAt(p.x, p.z);
+      return true;
+    }
+    window.__snapNPCToLand = snapNPCToLand;
+    // 玩家在海上時,NPC 追到岸邊停下(射擊/等待),不下水
+    function chasePointFor(n) {
+      const pp = state.playerPos;
+      if (isLandAt(pp.x, pp.z)) return pp;
+      if (n.zone === 'island') return new THREE.Vector3(pp.z >= 14 && pp.z <= 40 ? 244 : 250, 0, THREE.MathUtils.clamp(pp.z, -8, 62));
+      if (pp.z >= 10 && pp.z <= 44) return new THREE.Vector3(132, 0, THREE.MathUtils.clamp(pp.z, 17, 37)); // 碼頭棧橋東緣
+      return new THREE.Vector3(118, 0, THREE.MathUtils.clamp(pp.z, -120, 120)); // 海岸邊
     }
     window.__resolveVehicleBody = resolveVehicleBody;
     window.__enterables = enterables;
@@ -4562,6 +4600,7 @@
         n.mesh.position.x += hitDir.x * 0.55;
         n.mesh.position.z += hitDir.z * 0.55;
         resolveCircleAABB(n.mesh.position, 0.45);
+        snapNPCToLand(n); // 擊退不進水(舊版警察被打進海裡站水面)
       }
       if (n.isGang) {
         // 黑龍會槍手不逃跑,打到底
@@ -4740,7 +4779,7 @@
       if (state.wasted) return;
       if (state.inCar) {
         const c = state.inCar;
-        if (c.type === 'heli' && c.alt > supportHeightAt(c.mesh.position.x, c.mesh.position.z) + 0.7) { showToast('🚁 先降落再下飛機(下降按鈕/Ctrl)'); return; }
+        if (c.type === 'heli' && c.alt > supportHeightAt(c.mesh.position.x, c.mesh.position.z, c.alt) + 0.7) { showToast('🚁 先降落再下飛機(下降按鈕/Ctrl)'); return; }
         if (c.type === 'boat' && !(c.mesh.position.x < 158 || c.mesh.position.x > 222)) {
           showToast('⛵ 在海上不能下船,先開到碼頭或人工島邊'); return;
         }
@@ -5078,8 +5117,11 @@
       const prevY = state.playerPos.y;
       state.playerVelY -= 20 * dt;
       state.playerPos.y += state.playerVelY * dt;
-      const groundY = supportHeightAt(state.playerPos.x, state.playerPos.z);
-      if (state.playerPos.y <= groundY && prevY >= groundY - 0.75) {
+      const groundY = supportHeightAt(state.playerPos.x, state.playerPos.z, prevY);
+      if (state.playerPos.y < -5) { // 防穿地保險:任何墜落點都拉回地面,不穿出世界
+        state.playerPos.y = terrainHeightAt(state.playerPos.x, state.playerPos.z);
+        state.playerVelY = 0; state.onGround = true;
+      } else if (state.playerPos.y <= groundY && prevY >= groundY - 0.75) {
         state.playerPos.y = groundY;
         state.playerVelY = 0;
         state.onGround = true;
@@ -5251,9 +5293,9 @@
             const down = state.keys['ControlLeft'] || state.keys['KeyC'] || state.keys['HeliDown'];
             const hp0 = c.mesh.position;
             const groundY = Math.max(
-              supportHeightAt(hp0.x, hp0.z),
-              supportHeightAt(hp0.x + 1.6, hp0.z), supportHeightAt(hp0.x - 1.6, hp0.z),
-              supportHeightAt(hp0.x, hp0.z + 1.6), supportHeightAt(hp0.x, hp0.z - 1.6)); // 屋頂/停機坪/地面都能停
+              supportHeightAt(hp0.x, hp0.z, c.alt),
+              supportHeightAt(hp0.x + 1.6, hp0.z, c.alt), supportHeightAt(hp0.x - 1.6, hp0.z, c.alt),
+              supportHeightAt(hp0.x, hp0.z + 1.6, c.alt), supportHeightAt(hp0.x, hp0.z - 1.6, c.alt)); // 屋頂/停機坪/地面都能停
             if (c.fuel <= 0 && c.alt > groundY) c.alt = Math.max(groundY, c.alt - dt * 3.2);
             else if (up) c.alt = Math.min(60, c.alt + dt * 9);
             else if (down) c.alt = Math.max(groundY, c.alt - dt * 8);
@@ -5370,7 +5412,7 @@
             const nx = dx / dist, nz = dz / dist;
             const beforePush = n.mesh.position.clone();
             const pushedOut = pushPersonOutOfVehicle(n.mesh.position, c, 0.45);
-            if (pushedOut > 0 && !isLandAt(n.mesh.position.x, n.mesh.position.z)) n.mesh.position.copy(beforePush); // 不把人推下海
+            if (pushedOut > 0) snapNPCToLand(n); // 不把人推下海
             if (pushedOut > 0 && c.type !== 'bicycle' && c.type !== 'boat' && Math.abs(c.speed) >= 3.5) {
               // 直接撞死,不再推着走
               damageNPC(n, 999, new THREE.Vector3(nx, 0, nz));
@@ -5394,10 +5436,16 @@
         }
       }
 
-      // Car vs Car collision impulse
+      // Car vs Car collision impulse(高度感知:天上的直升機不撞地面汽車)
+      const vehY = (c) => c.type === 'heli' ? [c.alt + 0.2, c.alt + 3.0]
+        : c.type === 'boat' ? [0, 2.6]
+        : c.type === 'suv' ? [0, 1.9]
+        : (c.type === 'motorcycle' || c.type === 'bicycle') ? [0, 1.3] : [0, 1.6];
       for (let i = 0; i < cars.length; i++) {
         for (let j = i + 1; j < cars.length; j++) {
           const a = cars[i], b = cars[j];
+          const ya = vehY(a), yb = vehY(b);
+          if (ya[1] < yb[0] + 0.25 || yb[1] < ya[0] + 0.25) continue; // 高度不重疊,不碰撞
           const dx = b.mesh.position.x - a.mesh.position.x;
           const dz = b.mesh.position.z - a.mesh.position.z;
           const dist = Math.hypot(dx, dz) || 0.01;
@@ -5420,6 +5468,14 @@
           }
         }
       }
+      // 車車推擠後再收尾:船不被推進碼頭,地面車不被推進海
+      for (const c of cars) {
+        if (c.dead) continue;
+        if (c.type === 'boat') resolveVehicleBody(c);
+        else if (c.type !== 'heli' && !isLandAt(c.mesh.position.x, c.mesh.position.z) && c.mesh.position.x < 200) {
+          c.mesh.position.x = Math.min(c.mesh.position.x, 118);
+        }
+      }
     }
 
     function updateNPCs(dt) {
@@ -5429,9 +5485,10 @@
         const distToPlayer = n.mesh.position.distanceTo(state.playerPos);
 
         if (n.isGang) {
-          const toP = state.playerPos.clone().sub(n.mesh.position);
-          n.yaw = Math.atan2(toP.x, toP.z);
-          if (distToPlayer > 11) {
+          const cp = chasePointFor(n);
+          const toP = cp.clone().sub(n.mesh.position);
+          n.yaw = Math.atan2(state.playerPos.x - n.mesh.position.x, state.playerPos.z - n.mesh.position.z);
+          if (isLandAt(state.playerPos.x, state.playerPos.z) ? distToPlayer > 11 : toP.length() > 1.5) {
             n.mesh.position.x += Math.sin(n.yaw) * n.speed * dt;
             n.mesh.position.z += Math.cos(n.yaw) * n.speed * dt;
             n.walkPhase += dt * 10;
@@ -5451,10 +5508,11 @@
             }
           }
         } else if (n.isPolice && state.wanted >= 1) {
-          // Chase player
-          const toP = state.playerPos.clone().sub(n.mesh.position);
-          n.yaw = Math.atan2(toP.x, toP.z);
-          if (distToPlayer > 12) {
+          // Chase player(玩家在海上:追到岸邊停下射擊,絕不下水)
+          const cp = chasePointFor(n);
+          const toP = cp.clone().sub(n.mesh.position);
+          n.yaw = Math.atan2(state.playerPos.x - n.mesh.position.x, state.playerPos.z - n.mesh.position.z);
+          if (isLandAt(state.playerPos.x, state.playerPos.z) ? distToPlayer > 12 : toP.length() > 1.5) {
             n.mesh.position.x += Math.sin(n.yaw) * n.speed * dt;
             n.mesh.position.z += Math.cos(n.yaw) * n.speed * dt;
             n.walkPhase += dt * 10;
@@ -5499,10 +5557,12 @@
         // 水上不能有人:進水域/出活動區就退回並轉身
         const np = n.mesh.position;
         const outOfZone = !isLandAt(np.x, np.z) ||
-          (n.zone !== 'island' && np.x > 120) ||
-          (n.zone === 'island' && (np.x < 248 || np.x > 324 || np.z < -12 || np.z > 66));
+          (n.zone !== 'island' && np.x > 134) ||
+          (n.zone === 'island' && (np.x < 241 || np.x > 324 || np.z < -12 || np.z > 66));
         if (outOfZone) {
-          np.x = npcStart.x; np.z = npcStart.z;
+          // 起點在陸地就退回起點;起點已在水裡(舊擊退 bug)就吸附回岸邊,不卡水面
+          if (isLandAt(npcStart.x, npcStart.z) && (n.zone === 'island' || npcStart.x <= 134)) { np.x = npcStart.x; np.z = npcStart.z; }
+          else snapNPCToLand(n);
           n.yaw += Math.PI * (0.8 + Math.random() * 0.4);
         }
         np.y = terrainHeightAt(np.x, np.z);
