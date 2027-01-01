@@ -5132,7 +5132,11 @@
         }
       });
       window.addEventListener('pointermove', e => {
-        if (state.paused || state.mapOpen || state.pauseOpen) return;
+        if (state.paused || state.mapOpen || state.pauseOpen) {
+          // 暂停期间也要跟上指针位置,否则恢复时 dx/dy 巨大,视角瞬间歪掉
+          if (e.pointerId === lookPointerId) { state.lastMouseX = e.clientX; state.lastMouseY = e.clientY; }
+          return;
+        }
         if (e.pointerId === joyPointerId) {
           updateJoy(e.clientX, e.clientY);
           return;
@@ -5141,8 +5145,8 @@
           state.camYaw -= e.movementX * 0.0026;
           state.camPitch = THREE.MathUtils.clamp(state.camPitch + e.movementY * 0.0022, -0.25, 1.05);
         } else if (state.isDragging && e.pointerId === lookPointerId) {
-          const dx = e.clientX - state.lastMouseX;
-          const dy = e.clientY - state.lastMouseY;
+          const dx = THREE.MathUtils.clamp(e.clientX - state.lastMouseX, -60, 60);
+          const dy = THREE.MathUtils.clamp(e.clientY - state.lastMouseY, -60, 60);
           state.lastMouseX = e.clientX;
           state.lastMouseY = e.clientY;
           const sens = e.pointerType === 'touch' ? 0.0065 : 0.005;
@@ -5622,6 +5626,7 @@
           return;
         }
         AudioSys.init();
+        resetViewAndControls();
         const switchingToFree = (mode === 'free' || mode === 'online') && (!state.started || (state.gameMode !== 'free' && state.gameMode !== 'online'));
         state.gameMode = mode;
         const firstStory = !state.started && mode === 'story';
@@ -5649,6 +5654,25 @@
         setTimeout(onResize, 350);
         setTimeout(onResize, 1000);
       };
+      // ---- 视角+输入全重置:脱离卡死/退回主菜单/开新局共用 ----
+      const resetViewAndControls = () => {
+        lookPointerId = null;
+        joyPointerId = null;
+        state.isDragging = false;
+        state.mouseDown = false;
+        state.touchFiring = false;
+        state.keys = {};
+        state.joyVec.x = 0; state.joyVec.y = 0;
+        const knob = document.getElementById('joystick-knob');
+        if (knob) knob.style.transform = 'translate(0px, 0px)';
+        state.playerYaw = 0;
+        state.camYaw = 0;
+        state.camPitch = 0.22;
+        if (camera) { camera.up.set(0, 1, 0); }
+        if (document.pointerLockElement) document.exitPointerLock();
+      };
+      window.__resetViewAndControls = resetViewAndControls;
+
       // ---- 脱离卡死:回出生点脱困(不回血、不清通缉,不是复活) ----
       const unstuckToSpawn = () => {
         if (!state.started || state.wasted) return;
@@ -5656,17 +5680,12 @@
         state.playerPos.set(27, 0, 27);
         state.playerVelY = 0;
         state.onGround = true;
-        state.playerYaw = 0;
-        state.camYaw = 0;
-        state.camPitch = 0.22;
-        state.keys = {};
-        state.joyVec.x = 0; state.joyVec.y = 0;
-        state.touchFiring = false;
-        state.mouseDown = false;
+        resetViewAndControls();
         playerMesh.position.copy(state.playerPos);
         playerMesh.rotation.set(0, 0, 0);
         playerMesh.visible = true;
         togglePauseMenu(false);
+        updateCamera();
         updateHUD();
         showLocationBanner('維多利亞中央公園');
         showToast('🆘 已脱离卡死，回到出生点');
@@ -5704,13 +5723,7 @@
           state.playerPos.set(27, 0, 27);
           state.playerVelY = 0;
           state.onGround = true;
-          state.playerYaw = 0;
-          state.camYaw = 0;
-          state.camPitch = 0.22;
-          state.keys = {};
-          state.joyVec.x = 0; state.joyVec.y = 0;
-          state.touchFiring = false;
-          state.mouseDown = false;
+          resetViewAndControls();
           playerMesh.position.copy(state.playerPos);
           playerMesh.rotation.set(0, 0, 0);
           playerMesh.visible = true;
