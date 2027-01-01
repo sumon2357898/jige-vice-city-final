@@ -103,6 +103,14 @@
     #speed-val { font-size: 28px; font-weight: 800; color: #38bdf8; font-variant-numeric: tabular-nums; line-height: 1; }
     #speed-unit { font-size: 11px; color: #94a3b8; }
     #car-name-label { font-size: 12px; color: #e2e8f0; margin-top: 2px; font-weight: 600; }
+    .veh-bar-wrap { width: 132px; margin-top: 5px; text-align: left; }
+    .veh-bar-label { font-size: 10px; font-weight: 800; color: #e2e8f0; text-shadow: 0 1px 3px #000; display:flex; justify-content:space-between; }
+    .veh-bar { height: 8px; border-radius: 4px; background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.35); overflow: hidden; }
+    .veh-bar-fill { height: 100%; width: 100%; transition: width .2s; }
+    #veh-hp-fill { background: linear-gradient(90deg,#f97316,#fbbf24); }
+    #veh-fuel-fill { background: linear-gradient(90deg,#22d3ee,#38bdf8); }
+    #btn-use-fuel { margin-top: 6px; width: 132px; padding: 7px 4px; border-radius: 8px; border: 1px solid rgba(34,211,238,.6);
+      background: rgba(8,47,73,.85); color: #a5f3fc; font-size: 12px; font-weight: 800; cursor: pointer; }
 
     /* Crosshair */
     #crosshair {
@@ -311,6 +319,22 @@
       cursor: pointer; white-space: nowrap;
     }
     .shop-buy-btn:active { transform: scale(0.96); }
+    /* ===== 車庫購車頁面 ===== */
+    #garage-modal { z-index: 60; }
+    #garage-card { max-width: 560px; width: min(94vw, 560px); max-height: 88dvh; display: flex; flex-direction: column;
+      background: linear-gradient(180deg, rgba(24,10,44,.97), rgba(8,16,38,.97));
+      border: 1px solid rgba(34,211,238,.55); box-shadow: 0 0 32px rgba(236,72,153,.35), 0 0 18px rgba(34,211,238,.3); }
+    #garage-list { overflow-y: auto; padding-right: 2px; }
+    .garage-item { display:flex; align-items:center; gap:10px; text-align:left;
+      background: rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.12);
+      border-radius:12px; padding:9px 11px; margin-bottom:8px; }
+    .garage-swatch { width:34px; height:34px; border-radius:9px; flex:0 0 auto; border:2px solid rgba(255,255,255,.35); }
+    .garage-item .g-name { font-size:15px; font-weight:800; color:#f8fafc; }
+    .garage-item .g-meta { font-size:11px; color:#94a3b8; margin-top:1px; }
+    .garage-buy-btn { margin-left:auto; padding:8px 12px; border-radius:8px; border:none; cursor:pointer;
+      background:linear-gradient(90deg,#ec4899,#8b5cf6); color:#fff; font-size:13px; font-weight:800; white-space:nowrap; }
+    .garage-buy-btn:disabled { background:rgba(255,255,255,.14); color:#94a3b8; cursor:default; }
+    .garage-buy-btn.owned { background:rgba(74,222,128,.2); color:#86efac; }
     .secondary-btn {
       flex: 1; padding: 11px; border: 1px solid rgba(255,255,255,0.2); border-radius: 10px;
       background: rgba(255,255,255,0.08); color: #e2e8f0; font-size: 14px; font-weight: 700; cursor: pointer;
@@ -371,7 +395,7 @@
     #minimap-badge { display:none; }
     #district-banner { top:auto; left:auto; right:max(18px,env(safe-area-inset-right,18px)); bottom:86px; max-width:min(72vw,430px); background:transparent; border:none; padding:0; color:#fff; font-family:Georgia,'Times New Roman',serif; font-size:clamp(22px,4.4vw,38px); font-style:italic; font-weight:700; letter-spacing:1px; text-align:right; text-shadow:2px 2px 0 rgba(0,0,0,.85),0 0 14px rgba(0,0,0,.65); opacity:0; transform:translateX(18px); transition:opacity .45s ease,transform .45s ease; pointer-events:none; }
     #district-banner.show { opacity:1; transform:translateX(0); }
-    #vehicle-hud { right:max(18px,env(safe-area-inset-right,18px)); bottom:max(16px,env(safe-area-inset-bottom,16px)); background:transparent; border:none; box-shadow:none; backdrop-filter:none; padding:0; }
+    #vehicle-hud { right:max(198px,env(safe-area-inset-right,18px)); bottom:max(16px,env(safe-area-inset-bottom,16px)); background:transparent; border:none; box-shadow:none; backdrop-filter:none; padding:0; }
     #speed-val { color:#fff; font-size:25px; text-shadow:0 2px 4px #000; }
     #speed-unit { color:#d7dde3; text-shadow:0 1px 3px #000; }
     #car-name-label { font-family:Georgia,serif; font-style:italic; font-size:19px; color:#fff; text-shadow:2px 2px 0 rgba(0,0,0,.85); }
@@ -502,6 +526,11 @@
       <div id="speed-val">0</div>
       <div id="speed-unit">KM/H</div>
       <div id="car-name-label">跑車</div>
+      <div class="veh-bar-wrap"><div class="veh-bar-label"><span>🔧 耐久</span><span id="veh-hp-num"></span></div>
+        <div class="veh-bar"><div class="veh-bar-fill" id="veh-hp-fill"></div></div></div>
+      <div class="veh-bar-wrap" id="veh-fuel-wrap"><div class="veh-bar-label"><span>⛽ 油量</span><span id="veh-fuel-num"></span></div>
+        <div class="veh-bar"><div class="veh-bar-fill" id="veh-fuel-fill"></div></div></div>
+      <button id="btn-use-fuel" type="button">🛢️ 用油桶加油 (0)</button>
     </div>
 
     <div id="crosshair"></div>
@@ -572,7 +601,8 @@
             </div>
             <div id="home-redeem-msg" class="redeem-msg" style="margin-bottom:0; margin-top:5px;"></div>
           </div>
-          <div style="font-size:14px; color:#fbbf24; font-weight:800; margin-bottom:10px;">📖 剧情存档：<span id="account-story">第一章</span></div>
+          <div style="font-size:14px; color:#fbbf24; font-weight:800; margin-bottom:6px;">📖 剧情存档：<span id="account-story">第一章</span></div>
+          <div style="font-size:14px; color:#67e8f9; font-weight:800; margin-bottom:10px;">🚗 车库车辆：<span id="account-cars">0</span> 辆</div>
           <button id="btn-reset-story" class="account-btn ghost" type="button">重置剧情存档（回第一章）</button>
           <button id="btn-toggle-controls" class="secondary-btn" type="button">操作说明 / CONTROLS ▾</button>
           <div id="cover-controls-grid" class="controls-grid" style="display:none; margin-top:10px; margin-bottom:0;">
@@ -678,6 +708,17 @@
   </div>
 
 
+
+  <!-- Garage / Buy Cars Modal -->
+  <div id="garage-modal" class="modal-overlay" style="display:none;">
+    <div id="garage-card" class="modal-card">
+      <div class="modal-title" style="font-size:23px; margin-bottom:4px;">🏎️ 車庫 · GARAGE</div>
+      <p class="modal-sub" style="margin-bottom:6px;">公園旁車庫 · 買下的車會停在車庫裡，每局自動擺齊<br>當前持有現金：<strong id="garage-cash" style="color:#4ade80;">$500</strong></p>
+      <div id="garage-msg" style="min-height:18px; font-size:13px; font-weight:700; color:#fda4af; margin-bottom:8px;"></div>
+      <div id="garage-list"></div>
+      <button id="btn-close-garage" class="secondary-btn" style="width:100%; margin-top:8px; flex:0 0 auto;">離開車庫</button>
+    </div>
+  </div>
 
   <!-- Black Market Shop Modal -->
   <div id="shop-modal" class="modal-overlay" style="display:none;">
@@ -1532,7 +1573,7 @@
         objective: '步行前往【士林夜市美食街】金色光柱處' },
       { chapter: '主線劇情 · 第二章', title: '街頭試駕 · 跑車送貨', type: 'goto_car', reward: 2000,
         targetDistrict: '旺角霓虹街', target: { x: -4, z: -81 },
-        story: '阿明把車鑰匙丟給你：「幹得不錯！公園旁邊停了幾輛好車，按 [F] 上車試試手感，開去【旺角霓虹街】把這批貨送到！」（本階段尚無警察巡邏）',
+        story: '阿明把車鑰匙丟給你：「幹得不錯！公園旁邊停了兩輛破轎車，先湊合開，按 [F] 上車，開去【旺角霓虹街】把這批貨送到！想開好車就去公園東邊的車庫買。」（本階段尚無警察巡邏）',
         objective: '駕駛任意車輛前往【旺角霓虹街】金色光柱處' },
       { chapter: '主線劇情 · 第三章', title: '銅鑼灣的挑釁', type: 'kills', reward: 3500, targetCount: 3,
         targetDistrict: '銅鑼灣掃貨區', target: { x: 58, z: -27 },
@@ -1617,6 +1658,7 @@
       sinceDamage: 999,
       grenades: 0,
       shopOpen: false,
+      garageOpen: false,
       reloading: false,
       reloadTimer: 0,
       fireCooldown: 0,
@@ -1875,7 +1917,9 @@
 
           const blockType = (Math.abs(bx + bz) % 4);
           const seedBase = (bx + 2) * 4 + (bz + 2);
-          if (bx === 0 && bz === 0) {
+          if (bx === 1 && bz === 0) {
+            buildGarage(cx, cz); // 公園東側:車庫(購車+已購車輛停放)
+          } else if (bx === 0 && bz === 0) {
             // Central park: lawn, crossing paths, benches, trees
             const park = box(padSize - 6, 0.28, padSize - 6, grassMat, cx, 0.14, cz);
             park.castShadow = false;
@@ -1928,6 +1972,53 @@
         acs.castShadow = true;
         scene.add(acs);
       }
+    }
+
+    // 車庫:開放式大棚(西面朝公園開口),霓虹招牌,20 個固定車位
+    function buildGarage(cx, cz) {
+      const floorMat = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.95 });
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0x3a3f4a, roughness: 0.9 });
+      const pillarMat = new THREE.MeshStandardMaterial({ color: 0x565e6e, roughness: 0.7, metalness: 0.3 });
+      const floor = box(38, 0.3, 38, floorMat, cx, 0.15, cz); floor.castShadow = false;
+      const roof = box(39, 0.7, 39, wallMat, cx, 7.2, cz);
+      // 東/北/南牆(西面開口進出)
+      box(0.6, 7, 38, wallMat, cx + 18.7, 3.5, cz);
+      box(38, 7, 0.6, wallMat, cx, 3.5, cz - 18.7);
+      box(38, 7, 0.6, wallMat, cx, 3.5, cz + 18.7);
+      colliders.push({ minX: cx + 18.2, maxX: cx + 19.2, minZ: cz - 19, maxZ: cz + 19, h: 7 });
+      colliders.push({ minX: cx - 19, maxX: cx + 19, minZ: cz - 19.2, maxZ: cz - 18.2, h: 7 });
+      colliders.push({ minX: cx - 19, maxX: cx + 19, minZ: cz + 18.2, maxZ: cz + 19.2, h: 7 });
+      // 西面柱子 + 門楣
+      for (const oz of [-18, -6, 6, 18]) box(0.8, 7, 0.8, pillarMat, cx - 18.7, 3.5, cz + oz);
+      box(0.8, 1.6, 38, wallMat, cx - 18.7, 6.2, cz);
+      // 車位線(2 排 x 10)
+      const lineMat = new THREE.MeshBasicMaterial({ color: 0xf5c542 });
+      for (let i = 0; i < 20; i++) {
+        const pos = garageSlot(i);
+        for (const dx of [-1.6, 1.6]) {
+          const line = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 5.2), lineMat);
+          line.position.set(pos.x + dx, 0.32, pos.z);
+          scene.add(line);
+        }
+      }
+      // 霓虹招牌(朝西,公園方向看得見)
+      const c = document.createElement('canvas'); c.width = 1024; c.height = 192;
+      const g = c.getContext('2d');
+      g.fillStyle = '#12061f'; g.fillRect(0, 0, 1024, 192);
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = '900 104px "PingFang SC","Microsoft YaHei",sans-serif';
+      g.shadowColor = '#ec4899'; g.shadowBlur = 34; g.fillStyle = '#ffd7ef';
+      g.fillText('車庫 GARAGE', 512, 100);
+      g.shadowBlur = 0; g.strokeStyle = '#22d3ee'; g.lineWidth = 6;
+      g.strokeRect(10, 10, 1004, 172);
+      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+      const signMat = new THREE.MeshBasicMaterial({ map: tex });
+      dayNightMats.neon.push({ mat: signMat, base: new THREE.Color(0xffffff) });
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(20, 3.75), signMat);
+      sign.position.set(cx - 19.3, 5.4, cz);
+      sign.rotation.y = -Math.PI / 2;
+      scene.add(sign);
+      minimapBuildings.push({ x: cx, z: cz, w: 38, d: 38, color: '#155e6b' });
     }
 
     function addBuilding(x, z, w, d, h, styleSeed, neonColor) {
@@ -3163,6 +3254,59 @@
       bicycle:    { radius: 0.7,  npcDist: 1.05, accel: 4.6,  turn: 1.65, reverse: 2, engine: false, twoWheel: true }
     };
 
+    // ===== 車庫購車:價目表(Ji 批准,顏色分檔;伺服器同表校驗) =====
+    const GARAGE_CATALOG = [
+      { key: 'bicycle-cyan',    type: 'bicycle',    name: '青色自行車', color: 0x14b8c4, price: 5000,    speed: 7.5 },
+      { key: 'bicycle-orange',  type: 'bicycle',    name: '橙色自行車', color: 0xf07d1a, price: 8000,    speed: 7.5 },
+      { key: 'bicycle-pink',    type: 'bicycle',    name: '粉色自行車', color: 0xec6aa5, price: 12000,   speed: 7.5 },
+      { key: 'sedan-grey',      type: 'sedan',      name: '灰色轎車',   color: 0x6e7681, price: 20000,   speed: 14 },
+      { key: 'sedan-silver',    type: 'sedan',      name: '銀色轎車',   color: 0xc3ccd6, price: 50000,   speed: 14 },
+      { key: 'sedan-blue',      type: 'sedan',      name: '藍色轎車',   color: 0x2c4a7c, price: 80000,   speed: 15 },
+      { key: 'sedan-black',     type: 'sedan',      name: '黑色轎車',   color: 0x22262e, price: 120000,  speed: 15 },
+      { key: 'taxi-yellow',     type: 'taxi',       name: '計程車',     color: 0xf7c948, price: 500000,  speed: 15 },
+      { key: 'suv-grey',        type: 'suv',        name: '灰色越野車', color: 0x6e7681, price: 500000,  speed: 13 },
+      { key: 'suv-sand',        type: 'suv',        name: '沙色越野車', color: 0xb8a27a, price: 800000,  speed: 15 },
+      { key: 'suv-green',       type: 'suv',        name: '綠色越野車', color: 0x2e5e3a, price: 1000000, speed: 15 },
+      { key: 'motorcycle-blue', type: 'motorcycle', name: '藍色摩托車', color: 0x2456c8, price: 1000000, speed: 24 },
+      { key: 'motorcycle-red',  type: 'motorcycle', name: '紅色摩托車', color: 0xc22430, price: 1300000, speed: 24 },
+      { key: 'motorcycle-black',type: 'motorcycle', name: '黑色摩托車', color: 0x1c1e24, price: 1600000, speed: 24 },
+      { key: 'sports-yellow',   type: 'sports',     name: '黃色跑車',   color: 0xf5c518, price: 2000000, speed: 21 },
+      { key: 'sports-blue',     type: 'sports',     name: '藍色跑車',   color: 0x2563eb, price: 2300000, speed: 21 },
+      { key: 'sports-purple',   type: 'sports',     name: '紫色跑車',   color: 0x7c3aed, price: 2600000, speed: 21 },
+      { key: 'sports-orange',   type: 'sports',     name: '橙色跑車',   color: 0xf06414, price: 3000000, speed: 21 },
+      { key: 'sports-white',    type: 'sports',     name: '白色跑車',   color: 0xf2f4f6, price: 3500000, speed: 21 },
+      { key: 'sports-red',      type: 'sports',     name: '紅色跑車',   color: 0xd61f2c, price: 4000000, speed: 21 },
+    ];
+    const GARAGE_POS = { x: 81, z: 27 }; // 公園東側街區中心
+    const garageCars = new Map(); // key -> car object
+    function garageSlot(i) {
+      const row = Math.floor(i / 10), col = i % 10;
+      return { x: GARAGE_POS.x - 15.3 + col * 3.4, z: GARAGE_POS.z + (row === 0 ? -9 : 9), yaw: row === 0 ? 0 : Math.PI }; // 車頭朝中央走道,車寬不重疊
+    }
+    // 每局/購買後:已購車輛在車庫固定車位整齊擺放(開走/撞壞的下一局恢復)
+    function layoutGarageCars(ownedKeys) {
+      const owned = new Set(ownedKeys || []);
+      for (const [key, car] of [...garageCars]) {
+        if (state.inCar === car) { car.speed = 0; exitCar(); }
+        scene.remove(car.mesh);
+        const idx = cars.indexOf(car);
+        if (idx >= 0) cars.splice(idx, 1);
+        garageCars.delete(key);
+      }
+      let slot = 0;
+      for (const item of GARAGE_CATALOG) {
+        if (!owned.has(item.key) || slot >= 20) continue;
+        const pos = garageSlot(slot++);
+        const car = addCar(pos.x, pos.z, pos.yaw, item.name, item.color, item.speed,
+          false, item.type === 'taxi', false, item.type);
+        car.garageKey = item.key;
+        garageCars.set(item.key, car);
+      }
+    }
+    window.__layoutGarageCars = layoutGarageCars;
+    window.__garageCatalog = GARAGE_CATALOG;
+    window.__garageCars = garageCars;
+
     function addCar(x, z, yaw, name, color, maxSpeed, isPolice = false, isTaxi = false, aiDrive = false, type = null) {
       if (!type) type = isPolice ? 'police' : isTaxi ? 'taxi' : 'sedan';
       const built = type === 'motorcycle' ? createMotorcycleMesh(color)
@@ -3179,30 +3323,20 @@
         radius: spec.radius, npcDist: spec.npcDist, accel: spec.accel,
         turnRate: spec.turn, reverse: spec.reverse, twoWheel: !!spec.twoWheel,
         speed: 0, steerAngle: 0, lean: spec.twoWheel ? 0.09 : 0, pedalPhase: 0,
-        hp: type === 'bicycle' ? 45 : type === 'motorcycle' ? 80 : 140, dead: false,
+        hp: 0, maxHp: { bicycle: 60, motorcycle: 120, sedan: 220, taxi: 220, police: 260, sports: 280, suv: 320 }[type] || 220,
+        fuel: 100, maxFuel: 100, dead: false,
         aiDrive, aiTimer: 0
       };
+      car.hp = car.maxHp;
       if (car.twoWheel) car.mesh.rotation.z = car.lean;
       cars.push(car);
       return car;
     }
 
     function spawnCars() {
-      // Parked showcase around Central Park: multi-color sports cars, SUV, taxi,
-      // motorcycles and bicycles where the player can find them right away
-      addCar(27, 3.2, Math.PI / 2, '紅色跑車', 0xd61f2c, 21, false, false, false, 'sports');
-      addCar(27, 50.8, -Math.PI / 2, '藍色跑車', 0x2563eb, 21, false, false, false, 'sports');
-      addCar(-3.2, 27, 0, '黃色跑車', 0xf5c518, 21, false, false, false, 'sports');
-      addCar(57.2, 27, Math.PI, '紫色跑車', 0x7c3aed, 21, false, false, false, 'sports');
-      addCar(3.2, 27, 0, '計程車', 0xf7c948, 15, false, true, false, 'taxi');
-      addCar(54, 4.2, Math.PI, '綠色越野車', 0x2e5e3a, 15, false, false, false, 'suv');
-      addCar(-27, 50.8, -Math.PI / 2, '沙色越野車', 0xb8a27a, 15, false, false, false, 'suv');
-      addCar(13.5, 4.6, Math.PI / 2, '紅色摩托車', 0xc22430, 24, false, false, false, 'motorcycle');
-      addCar(4.6, 19.5, 0, '黑色摩托車', 0x1c1e24, 24, false, false, false, 'motorcycle');
-      addCar(40.5, 4.6, Math.PI / 2, '藍色摩托車', 0x2456c8, 24, false, false, false, 'motorcycle');
-      addCar(20, 5.4, Math.PI / 2, '粉色自行車', 0xec6aa5, 7.5, false, false, false, 'bicycle');
-      addCar(4.9, 34.5, 0, '青色自行車', 0x14b8c4, 7.5, false, false, false, 'bicycle');
-      addCar(49.5, 34.5, Math.PI, '橙色自行車', 0xf07d1a, 7.5, false, false, false, 'bicycle');
+      // 路上靜止車只留 2 輛難看的轎車(公園旁,新手湊合開);好車去車庫買
+      addCar(3.2, 27, 0, '灰色破轎車', 0x6e7681, 13, false, false, false, 'sedan');
+      addCar(47, 27, Math.PI, '土色破轎車', 0x8a7a5c, 13, false, false, false, 'sedan');
 
       // AI traffic: mixed types and colors cruising the roads
       addCar(-54, 4, 0, '銀色轎車', 0xc3ccd6, 14, false, false, true, 'sedan');
@@ -3210,8 +3344,8 @@
       addCar(-4, -54, -Math.PI / 2, '計程車', 0xf7c948, 14, false, true, true, 'taxi');
       addCar(54, -54, Math.PI, '黑色轎車', 0x22262e, 15, false, false, true, 'sedan');
       addCar(-54, -54, 0, '白色跑車', 0xf2f4f6, 17, false, false, true, 'sports');
-      addCar(-54, 50, Math.PI, '灰色越野車', 0x6e7681, 13, false, false, true, 'suv');
-      addCar(50, -4, -Math.PI / 2, '藍色轎車', 0x2c4a7c, 14, false, false, true, 'sedan');
+      addCar(58, 50, Math.PI, '灰色越野車', 0x6e7681, 13, false, false, true, 'suv');
+      addCar(-50, -4, Math.PI / 2, '藍色轎車', 0x2c4a7c, 14, false, false, true, 'sedan');
     }
 
 
@@ -3400,8 +3534,7 @@
             if (c.dead) continue;
             const d = c.mesh.position.distanceTo(pos);
             if (d < 10.5) {
-              c.hp -= Math.round(140 * (1 - d / 11));
-              if (c.hp <= 0) explodeCar(c);
+              damageCar(c, Math.round(140 * (1 - d / 11)));
             }
           }
           // AoE damage to Player if too close
@@ -3524,10 +3657,9 @@
           ch.classList.add('hit');
           setTimeout(() => ch.classList.remove('hit'), 110);
         } else if (hitCar) {
-          hitCar.hp -= wep.damage;
+          damageCar(hitCar, wep.damage);
           spawnSparks(hitPoint, 0xfbbf24, 5);
           AudioSys.playHit();
-          if (hitCar.hp <= 0) explodeCar(hitCar);
         }
       }
 
@@ -4047,6 +4179,25 @@
     window.__missions = STORY_MISSIONS;
     window.__takeDamage = takeDamage;
 
+    let lastCrashSoundAt = 0;
+    function playCrashSound(car, impactSpeed) {
+      const nowMs = performance.now();
+      if (impactSpeed < 4) return; // 静止/轻蹭不响
+      if (nowMs - lastCrashSoundAt < 1200) return; // 冷却,防刷屏难听
+      if (car && car.mesh.position.distanceTo(state.playerPos) > 45) return;
+      lastCrashSoundAt = nowMs;
+      window.__crashSoundCount = (window.__crashSoundCount || 0) + 1;
+      AudioSys.playCrash();
+    }
+    window.__playCrashSound = playCrashSound;
+
+    function damageCar(car, dmg) {
+      if (!car || car.dead) return;
+      car.hp = Math.max(0, car.hp - dmg);
+      if (car.hp <= 0) explodeCar(car);
+    }
+    window.__damageCar = damageCar;
+
     function explodeCar(car) {
       if (car.dead) return;
       car.dead = true;
@@ -4060,6 +4211,13 @@
       car.mesh.traverse(obj => {
         if (obj.isMesh) obj.material = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 1 });
       });
+      // 已购车辆爆炸 = 失去这辆车:服务器移除,下一局车库不再出现,想开重新买
+      if (car.garageKey) {
+        const key = car.garageKey;
+        garageCars.delete(key);
+        showToast('💥 ' + car.name + ' 炸毁了!想再开要去车库重新买');
+        if (window.__onGarageCarLost) window.__onGarageCarLost(key);
+      }
     }
 
     function spawnPickup(x, z, amount) {
@@ -4401,6 +4559,7 @@
           showLocationBanner(dName);
         }
         updateStoryMission(dt);
+        if (window.__garageTick) window.__garageTick();
       }
       if (state.mapOpen && state.pauseTab === 'map') drawFullMap();
       drawMinimap();
@@ -4592,6 +4751,14 @@
             targetSteer -= Math.sign(jx) * Math.pow(Math.abs(jx), 1.35) * 0.85;
           }
           throttle = THREE.MathUtils.clamp(throttle, -1, 1);
+          // 油量:开车消耗,油尽只能极慢挪动(自行车不用油)
+          if (c.type !== 'bicycle') {
+            if (Math.abs(c.speed) > 0.5) c.fuel = Math.max(0, c.fuel - dt * (0.10 + Math.abs(c.speed) / c.maxSpeed * 0.30));
+            if (c.fuel <= 0) {
+              throttle = THREE.MathUtils.clamp(throttle, -0.12, 0.12);
+              if (!c.__fuelWarned) { c.__fuelWarned = true; showToast('⛽ 没油了!用油桶加油,或下车去车库买油桶'); }
+            } else if (c.fuel > 5) c.__fuelWarned = false;
+          }
           targetSteer = THREE.MathUtils.clamp(targetSteer, -1, 1);
           const brake = state.keys['Space'];
 
@@ -4632,6 +4799,16 @@
           if (c.type === 'bicycle') AudioSys.updateEngine(false, 0);
           else AudioSys.updateEngine(true, c.speed / c.maxSpeed, c.type);
           document.getElementById('speed-val').textContent = Math.round(Math.abs(c.speed) * 3.8);
+          const hpFill = document.getElementById('veh-hp-fill');
+          if (hpFill) {
+            hpFill.style.width = Math.max(0, c.hp / c.maxHp * 100) + '%';
+            document.getElementById('veh-hp-num').textContent = Math.ceil(c.hp) + '/' + c.maxHp;
+            const fuelWrap = document.getElementById('veh-fuel-wrap');
+            fuelWrap.style.display = c.type === 'bicycle' ? 'none' : 'block';
+            document.getElementById('veh-fuel-fill').style.width = Math.max(0, c.fuel) + '%';
+            document.getElementById('veh-fuel-num').textContent = Math.ceil(c.fuel) + '%';
+            document.getElementById('btn-use-fuel').style.display = c.type === 'bicycle' ? 'none' : 'block';
+          }
         } else if (c.aiDrive) {
           if (c.isPolice && state.wanted >= 1) {
             // Police cruiser actively chases the player!
@@ -4667,8 +4844,10 @@
           c.mesh.position.addScaledVector(fwd, c.speed * dt);
           resolveCircleAABB(c.mesh.position, c.radius);
           if (c.mesh.position.distanceTo(prevPos) < Math.abs(c.speed * dt) * 0.3) {
+            if (state.inCar === c && Math.abs(c.speed) > 6) damageCar(c, Math.round(Math.abs(c.speed) * 1.2)); // 撞击损耐久
+            const impactSpeed = Math.abs(c.speed);
             c.speed *= -0.4;
-            AudioSys.playCrash();
+            playCrashSound(c, impactSpeed);
             if (c.aiDrive) c.mesh.rotation.y += Math.PI / 2;
           }
           // Spin wheels
@@ -4688,8 +4867,8 @@
             if (c.type !== 'bicycle' && Math.abs(c.speed) >= 3.5) {
               // 直接撞死,不再推着走
               damageNPC(n, 999, new THREE.Vector3(nx, 0, nz));
+              playCrashSound(c, Math.abs(c.speed));
               c.speed *= 0.85;
-              AudioSys.playCrash();
             }
           }
         }
@@ -4706,7 +4885,7 @@
             if (c.type !== 'bicycle' && Math.abs(c.speed) >= 3.5) {
               // 直接撞死(警车追人时近距离速度为 5,旧阈值 6 永远触发不了,只会推着走)
               takeDamage(999, c.isPolice ? '被警车直接撞死' : '被行驶中的车辆直接撞死');
-              AudioSys.playCrash();
+              playCrashSound(c, Math.abs(c.speed));
             }
           }
         }
@@ -4732,7 +4911,7 @@
               const avg = (a.speed + b.speed) * 0.35;
               a.speed = -a.speed * 0.4 + avg;
               b.speed = -b.speed * 0.4 + avg;
-              AudioSys.playCrash();
+              playCrashSound(a, relSpeed);
               spawnSparks(a.mesh.position.clone().lerp(b.mesh.position, 0.5).add(new THREE.Vector3(0, 0.8, 0)), 0xfbbf24, 5);
             }
           }
@@ -4762,7 +4941,8 @@
               const end = state.playerPos.clone().add(new THREE.Vector3((Math.random()-0.5)*2.0, 1.1, (Math.random()-0.5)*2.0));
               spawnTracer(start, end);
               if (Math.random() < n.hitChance) {
-                takeDamage(state.inCar ? Math.ceil(n.dmg / 2) : n.dmg, n.isBoss ? '你倒在了黑龍的槍下' : '你倒在了黑龍會的槍下');
+                if (state.inCar) { damageCar(state.inCar, n.dmg * 3); takeDamage(Math.ceil(n.dmg / 3), n.isBoss ? '你倒在了黑龍的槍下' : '你倒在了黑龍會的槍下'); }
+                else takeDamage(n.dmg, n.isBoss ? '你倒在了黑龍的槍下' : '你倒在了黑龍會的槍下');
               }
             }
           }
@@ -4785,7 +4965,8 @@
               const end = state.playerPos.clone().add(new THREE.Vector3((Math.random()-0.5)*2.0, 1.1, (Math.random()-0.5)*2.0));
               spawnTracer(start, end);
               if (Math.random() < 0.14) {
-                takeDamage(state.inCar ? 3 : 6, '你在與警方的交火中倒下了');
+                if (state.inCar) { damageCar(state.inCar, 18); takeDamage(2, '你在與警方的交火中倒下了'); }
+                else takeDamage(6, '你在與警方的交火中倒下了');
               }
             }
           }
@@ -4990,6 +5171,7 @@
         drawEdgePoint(pt.x, pt.z, '#f5c542', false);
       }
       if (state.navMarker) drawEdgePoint(state.navMarker.x, state.navMarker.z, '#c084fc', true);
+      drawEdgePoint(GARAGE_POS.x, GARAGE_POS.z, '#22d3ee', false); // 車庫
       // North indicator
       const nx = cx + Math.sin(state.camYaw) * 61, ny = cy - Math.cos(state.camYaw) * 61;
       ctx.fillStyle = 'rgba(8,10,14,0.72)'; ctx.beginPath(); ctx.arc(nx, ny, 10, 0, Math.PI * 2); ctx.fill();
@@ -5048,7 +5230,7 @@
       const modal = document.getElementById('fullmap-modal');
       const shouldOpen = typeof forceState === 'boolean' ? forceState : !state.pauseOpen;
       if (shouldOpen) {
-        if (!state.started || state.wasted || state.shopOpen) return;
+        if (!state.started || state.wasted || state.shopOpen || state.garageOpen) return;
         const story = document.getElementById('story-modal');
         if (story && story.style.display !== 'none') return;
         state.pauseOpen = true; state.mapOpen = true; state.paused = true;
@@ -5058,7 +5240,7 @@
       } else {
         state.pauseOpen = false; state.mapOpen = false;
         modal.style.display = 'none';
-        if (state.started && !state.wasted && !state.shopOpen) state.paused = false;
+        if (state.started && !state.wasted && !state.shopOpen && !state.garageOpen) state.paused = false;
       }
     }
     function toggleFullMap(forceState, tab) {
@@ -5131,6 +5313,7 @@
         ctx.fillStyle = '#111'; ctx.font = '900 12px Arial'; ctx.fillText(label, X(wx), Z(wz) + 0.5);
       };
       icon(27, 50, '#4ade80', '$'); // black-market shop by Central Park
+      icon(GARAGE_POS.x, GARAGE_POS.z, '#22d3ee', 'P'); // 車庫 GARAGE
       const policePt = getDistrictCenter('油麻地警署總部');
       icon(policePt.x, policePt.z, '#38bdf8', '★');
       if (!state.storyDone && STORY_MISSIONS[state.missionIdx] && STORY_MISSIONS[state.missionIdx].type !== 'kills') {
@@ -5249,6 +5432,7 @@
         state.keys[e.code] = true;
         if (!state.started || state.wasted) return;
         if (e.code === 'Escape' || e.code === 'KeyP') {
+          if (state.garageOpen) { toggleGarage(false); return; }
           if (state.shopOpen) { toggleShop(false); return; }
           togglePauseMenu();
           return;
@@ -5369,6 +5553,150 @@
       document.getElementById('btn-shop').addEventListener('click', () => toggleShop());
       document.getElementById('btn-close-shop').addEventListener('click', () => toggleShop(false));
       document.getElementById('shop-modal').addEventListener('click', e => { if (e.target.id === 'shop-modal') toggleShop(false); });
+
+      // ===== 車庫購車頁面:走進車庫觸發,購買走伺服器校驗 =====
+      let garageInside = false;
+      const renderGarageList = () => {
+        const owned = new Set((accountUser && accountUser.ownedCars) || []);
+        document.getElementById('garage-cash').textContent = '$' + state.cash.toLocaleString();
+        const list = document.getElementById('garage-list');
+        list.innerHTML = '';
+        // 油桶商品:可囤,存账号;开车时点 HUD 油桶按钮加满当前车
+        const fuelRow = document.createElement('div');
+        fuelRow.className = 'garage-item';
+        fuelRow.innerHTML =
+          '<div class="garage-swatch" style="background:#164e63;font-size:20px;display:flex;align-items:center;justify-content:center;">🛢️</div>' +
+          '<div><div class="g-name">油桶</div>' +
+          '<div class="g-meta">加满一辆车 · 已囤 ' + ((accountUser && accountUser.fuelCans) || 0) + ' 桶 · $10,000</div></div>';
+        const fuelBtn = document.createElement('button');
+        fuelBtn.type = 'button';
+        fuelBtn.className = 'garage-buy-btn';
+        fuelBtn.textContent = state.cash >= 10000 ? '購買 $10,000' : '現金不足';
+        fuelBtn.disabled = state.cash < 10000;
+        fuelBtn.addEventListener('click', async () => {
+          const msg = document.getElementById('garage-msg');
+          fuelBtn.disabled = true;
+          try {
+            await syncCash();
+            const r = await fetch('/api/buy-fuel', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+            const data = await r.json().catch(() => ({}));
+            if (!r.ok) { msg.textContent = data.error || '購買失敗'; renderGarageList(); return; }
+            accountUser.cash = data.cash; accountUser.fuelCans = data.fuelCans;
+            state.cash = data.cash; lastSyncedCash = data.cash;
+            msg.style.color = '#86efac';
+            msg.textContent = '✅ 油桶 +1,現在囤了 ' + data.fuelCans + ' 桶';
+            renderGarageList(); updateHUD();
+          } catch (e) { msg.textContent = '網絡連不上,購買失敗'; renderGarageList(); }
+        });
+        fuelRow.appendChild(fuelBtn);
+        list.appendChild(fuelRow);
+        for (const item of GARAGE_CATALOG) {
+          const row = document.createElement('div');
+          row.className = 'garage-item';
+          const hex = '#' + item.color.toString(16).padStart(6, '0');
+          const isOwned = owned.has(item.key);
+          const afford = state.cash >= item.price;
+          row.innerHTML =
+            '<div class="garage-swatch" style="background:' + hex + '"></div>' +
+            '<div><div class="g-name">' + item.name + '</div>' +
+            '<div class="g-meta">極速 ' + Math.round(item.speed * 3.6) + ' km/h · $' + item.price.toLocaleString() + '</div></div>';
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          if (isOwned) { btn.textContent = '已擁有 ✓'; btn.className = 'garage-buy-btn owned'; btn.disabled = true; }
+          else if (!afford) { btn.textContent = '現金不足'; btn.className = 'garage-buy-btn'; btn.disabled = true; }
+          else {
+            btn.textContent = '購買 $' + item.price.toLocaleString();
+            btn.className = 'garage-buy-btn';
+            btn.addEventListener('click', () => buyGarageCar(item, btn));
+          }
+          row.appendChild(btn);
+          list.appendChild(row);
+        }
+      };
+      const buyGarageCar = async (item, btn) => {
+        const msg = document.getElementById('garage-msg');
+        if (!accountUser) { msg.textContent = '請先登入帳號再買車'; return; }
+        btn.disabled = true; btn.textContent = '購買中…';
+        try {
+          await syncCash(); // 先把本地現金變化同步,伺服器餘額才準
+          const r = await fetch('/api/buy-car', {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ key: item.key })
+          });
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok) { msg.textContent = data.error || '購買失敗,稍後再試'; renderGarageList(); return; }
+          accountUser.cash = data.cash;
+          accountUser.ownedCars = data.ownedCars;
+          state.cash = data.cash;
+          lastSyncedCash = data.cash;
+          layoutGarageCars(data.ownedCars);
+          msg.style.color = '#86efac';
+          msg.textContent = '✅ 已購買 ' + item.name + ',車已停進車庫車位!';
+          renderGarageList();
+          updateHUD();
+          showToast('🚗 ' + item.name + ' 已停進車庫');
+        } catch (e) {
+          msg.textContent = '網絡連不上,購買失敗';
+          renderGarageList();
+        }
+      };
+      const toggleGarage = (open) => {
+        state.garageOpen = open;
+        state.paused = open;
+        document.getElementById('garage-modal').style.display = open ? 'flex' : 'none';
+        if (open) {
+          if (document.pointerLockElement) document.exitPointerLock();
+          document.getElementById('garage-msg').textContent = '';
+          renderGarageList();
+        }
+      };
+      window.__toggleGarage = toggleGarage;
+      document.getElementById('btn-close-garage').addEventListener('click', () => toggleGarage(false));
+      document.getElementById('garage-modal').addEventListener('click', e => { if (e.target.id === 'garage-modal') toggleGarage(false); });
+      // 走進車庫區域(非駕車)自動開購車頁;關閉後要走出去再進來才重開
+      const refreshFuelBtn = () => {
+        const b = document.getElementById('btn-use-fuel');
+        if (b) b.textContent = '🛢️ 用油桶加油 (' + ((accountUser && accountUser.fuelCans) || 0) + ')';
+      };
+      window.__refreshFuelBtn = refreshFuelBtn;
+      document.getElementById('btn-use-fuel').addEventListener('click', async () => {
+        const car = state.inCar;
+        if (!car || car.type === 'bicycle') return;
+        if (!accountUser || !accountUser.fuelCans) { showToast('🛢️ 沒有油桶了,去公園東邊車庫買($10,000/桶)'); return; }
+        if (car.fuel >= 99) { showToast('⛽ 油箱是滿的,不用加'); return; }
+        try {
+          const r = await fetch('/api/use-fuel', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok) { showToast(data.error || '加油失敗'); return; }
+          accountUser.fuelCans = data.fuelCans;
+          car.fuel = car.maxFuel;
+          car.__fuelWarned = false;
+          refreshFuelBtn();
+          showToast('⛽ 已加滿油!剩 ' + data.fuelCans + ' 桶');
+        } catch (e) { showToast('網絡連不上,加油失敗'); }
+      });
+      // 已購車爆炸:通知伺服器移除,本地已購列表同步
+      window.__onGarageCarLost = async (key) => {
+        if (accountUser && accountUser.ownedCars) {
+          accountUser.ownedCars = accountUser.ownedCars.filter(k => k !== key);
+        }
+        try {
+          const r = await fetch('/api/lose-car', {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ key })
+          });
+          const data = await r.json().catch(() => ({}));
+          if (r.ok && accountUser) accountUser.ownedCars = data.ownedCars;
+        } catch (e) { /* 網絡失敗:本地已移除,下次登入以伺服器為準 */ }
+      };
+      window.__garageTick = () => {
+        if (!state.started || state.wasted || state.garageOpen) return;
+        const inside = !state.inCar &&
+          state.playerPos.x > GARAGE_POS.x - 19 && state.playerPos.x < GARAGE_POS.x + 19 &&
+          state.playerPos.z > GARAGE_POS.z - 19 && state.playerPos.z < GARAGE_POS.z + 19;
+        if (inside && !garageInside) { garageInside = true; toggleGarage(true); }
+        else if (!inside) garageInside = false;
+      };
       document.getElementById('btn-use-medkit').addEventListener('click', useMedkit);
 
       document.getElementById('btn-buy-medkit').addEventListener('click', () => {
@@ -5451,6 +5779,8 @@
         if (cashEl) cashEl.textContent = state.cash.toLocaleString();
         const godEl = document.getElementById('account-god');
         if (godEl) godEl.textContent = accountUser.godUnlocked ? '⭐ 无敌已解锁' : '';
+        const carsEl = document.getElementById('account-cars');
+        if (carsEl) carsEl.textContent = ((accountUser.ownedCars || []).length) + ' / ' + GARAGE_CATALOG.length;
         const storyEl = document.getElementById('account-story');
         if (storyEl) storyEl.textContent = accountUser.storyDone
           ? '已通关 👑 龙城话事人'
@@ -5498,6 +5828,8 @@
       });
       function renderAccount() {
         if (accountUser) {
+          layoutGarageCars(accountUser.ownedCars || []);
+          refreshFuelBtn();
           document.getElementById('account-name').textContent = accountUser.username;
           applyAccountCash();
           showMenuScreen('modes');
@@ -5852,6 +6184,7 @@
         }
         AudioSys.init();
         resetViewAndControls();
+        if (accountUser) layoutGarageCars(accountUser.ownedCars || []); // 每局車庫自動擺齊
         const switchingToFree = (mode === 'free' || mode === 'online') && (!state.started || (state.gameMode !== 'free' && state.gameMode !== 'online'));
         state.gameMode = mode;
         const firstStory = !state.started && mode === 'story';
@@ -6071,7 +6404,7 @@
           homeRedeemInput.value = '';
           homeRedeemInput.blur();
           homeRedeemMsg.style.color = '#4ade80';
-          homeRedeemMsg.textContent = '✅ 兑换成功！现金 +$1,000,000，人物无敌已解锁（每局开始前可选择是否使用）';
+          homeRedeemMsg.textContent = '✅ 兑换成功！现金 +$10,000,000，人物无敌已解锁（每局开始前可选择是否使用）';
         } catch (e) {
           homeRedeemMsg.style.color = '#f87171';
           homeRedeemMsg.textContent = '网络连不上兑换服务，请检查网络后再试';

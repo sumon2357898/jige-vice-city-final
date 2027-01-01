@@ -34,6 +34,12 @@ async function ensureSchema(env) {
       car_yaw REAL,
       updated_at INTEGER NOT NULL
     )`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS owned_cars (
+      user_id INTEGER NOT NULL,
+      car_key TEXT NOT NULL,
+      bought_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (user_id, car_key)
+    )`),
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS events (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL,
@@ -48,7 +54,7 @@ async function ensureSchema(env) {
     try { await env.DB.prepare(`ALTER TABLE presence ADD COLUMN ${col}`).run(); } catch {}
   }
   // 现金服务器存档 + 兑换码 527788(无敌解锁,每账号一次)
-  for (const col of ["cash INTEGER NOT NULL DEFAULT 500", "god_unlocked INTEGER NOT NULL DEFAULT 0", "redeemed INTEGER NOT NULL DEFAULT 0", "mission_idx INTEGER NOT NULL DEFAULT 0", "story_done INTEGER NOT NULL DEFAULT 0"]) {
+  for (const col of ["cash INTEGER NOT NULL DEFAULT 500", "god_unlocked INTEGER NOT NULL DEFAULT 0", "redeemed INTEGER NOT NULL DEFAULT 0", "mission_idx INTEGER NOT NULL DEFAULT 0", "story_done INTEGER NOT NULL DEFAULT 0", "fuel_cans INTEGER NOT NULL DEFAULT 0"]) {
     try { await env.DB.prepare(`ALTER TABLE users ADD COLUMN ${col}`).run(); } catch {}
   }
   schemaReady = true;
@@ -87,14 +93,31 @@ function readCookie(request, name) {
   return null;
 }
 
+// 车库价目表(Ji 批准,颜色分档):服务器校验价格/余额,前端改包没用
+const CAR_CATALOG = {
+  'bicycle-cyan': 5000, 'bicycle-orange': 8000, 'bicycle-pink': 12000,
+  'sedan-grey': 20000, 'sedan-silver': 50000, 'sedan-blue': 80000, 'sedan-black': 120000,
+  'taxi-yellow': 500000,
+  'suv-grey': 500000, 'suv-sand': 800000, 'suv-green': 1000000,
+  'motorcycle-blue': 1000000, 'motorcycle-red': 1300000, 'motorcycle-black': 1600000,
+  'sports-yellow': 2000000, 'sports-blue': 2300000, 'sports-purple': 2600000,
+  'sports-orange': 3000000, 'sports-white': 3500000, 'sports-red': 4000000,
+};
+async function ownedCarKeys(env, userId) {
+  const { results } = await env.DB.prepare(
+    "SELECT car_key FROM owned_cars WHERE user_id = ? ORDER BY bought_at, car_key"
+  ).bind(userId).all();
+  return results.map((r) => r.car_key);
+}
+
 async function currentUser(request, env) {
   const token = readCookie(request, COOKIE);
   if (!token) return null;
   const row = await env.DB.prepare(
-    "SELECT u.id, u.username, u.cash, u.god_unlocked, u.mission_idx, u.story_done, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?"
+    "SELECT u.id, u.username, u.cash, u.god_unlocked, u.mission_idx, u.story_done, u.fuel_cans, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?"
   ).bind(token).first();
   if (!row || row.expires_at < Date.now()) return null;
-  return { id: row.id, username: row.username, cash: row.cash, godUnlocked: !!row.god_unlocked, missionIdx: row.mission_idx || 0, storyDone: !!row.story_done };
+  return { id: row.id, username: row.username, cash: row.cash, godUnlocked: !!row.god_unlocked, missionIdx: row.mission_idx || 0, storyDone: !!row.story_done, ownedCars: await ownedCarKeys(env, row.id), fuelCans: row.fuel_cans || 0 };
 }
 
 async function startSession(env, userId) {
@@ -163,20 +186,20 @@ export default {
         return err("这个用户名已被注册，换一个或直接登录", 409);
       }
       const token = await startSession(env, r.meta.last_row_id);
-      return json({ ok: true, user: { id: r.meta.last_row_id, username, cash: 500, godUnlocked: false, missionIdx: 0, storyDone: false } }, 200,
+      return json({ ok: true, user: { id: r.meta.last_row_id, username, cash: 500, godUnlocked: false, missionIdx: 0, storyDone: false, ownedCars: [], fuelCans: 0 } }, 200,
         { "set-cookie": sessionCookie(token) });
     }
 
     if (path === "/api/login" && method === "POST") {
       const username = String(body.username || "").trim();
       const password = String(body.password || "");
-      const u = await env.DB.prepare("SELECT id, username, pass_hash, salt, cash, god_unlocked, mission_idx, story_done FROM users WHERE username = ?")
+      const u = await env.DB.prepare("SELECT id, username, pass_hash, salt, cash, god_unlocked, mission_idx, story_done, fuel_cans FROM users WHERE username = ?")
         .bind(username).first();
       if (!u || (await sha256Hex(u.salt + ":" + password)) !== u.pass_hash) {
         return err("用户名或密码不对", 401);
       }
       const token = await startSession(env, u.id);
-      return json({ ok: true, user: { id: u.id, username: u.username, cash: u.cash, godUnlocked: !!u.god_unlocked, missionIdx: u.mission_idx || 0, storyDone: !!u.story_done } }, 200,
+      return json({ ok: true, user: { id: u.id, username: u.username, cash: u.cash, godUnlocked: !!u.god_unlocked, missionIdx: u.mission_idx || 0, storyDone: !!u.story_done, ownedCars: await ownedCarKeys(env, u.id), fuelCans: u.fuel_cans || 0 } }, 200,
         { "set-cookie": sessionCookie(token) });
     }
 
@@ -198,9 +221,9 @@ export default {
       const me = await currentUser(request, env);
       if (!me) return err("请先登录再兑换", 401);
       if (String(body.code || "").trim() !== "527788") return err("兑换码无效，请检查后重试");
-      // 527788 永久有效、不限次数:每次兑换 +100 万并保持无敌解锁
+      // 527788 永久有效、不限次数:每次兑换 +1000 万并保持无敌解锁
       await env.DB.prepare(
-        "UPDATE users SET cash = MIN(999999999, cash + 1000000), god_unlocked = 1, redeemed = 1 WHERE id = ?"
+        "UPDATE users SET cash = MIN(999999999, cash + 10000000), god_unlocked = 1, redeemed = 1 WHERE id = ?"
       ).bind(me.id).run();
       const u = await env.DB.prepare("SELECT cash FROM users WHERE id = ?").bind(me.id).first();
       return json({ ok: true, cash: u.cash, godUnlocked: true });
@@ -216,6 +239,52 @@ export default {
       ).bind(delta, me.id).run();
       const u = await env.DB.prepare("SELECT cash FROM users WHERE id = ?").bind(me.id).first();
       return json({ ok: true, cash: u.cash });
+    }
+
+    if (path === "/api/buy-car" && method === "POST") {
+      // 车库购车:价格/余额/重复购买全服务器校验,扣现金+入库一起走
+      const me = await currentUser(request, env);
+      if (!me) return err("请先登录再买车", 401);
+      const key = String(body.key || "");
+      const price = CAR_CATALOG[key];
+      if (!price) return err("这辆车不在售");
+      if (me.ownedCars.includes(key)) return err("这辆车你已经拥有了", 409);
+      if (me.cash < price) return err("现金不足，还差 $" + (price - me.cash).toLocaleString());
+      await env.DB.batch([
+        env.DB.prepare("UPDATE users SET cash = cash - ? WHERE id = ? AND cash >= ?").bind(price, me.id, price),
+        env.DB.prepare("INSERT INTO owned_cars (user_id, car_key) VALUES (?, ?)").bind(me.id, key),
+      ]);
+      const u = await env.DB.prepare("SELECT cash FROM users WHERE id = ?").bind(me.id).first();
+      return json({ ok: true, key, price, cash: u.cash, ownedCars: await ownedCarKeys(env, me.id) });
+    }
+
+    if (path === "/api/buy-fuel" && method === "POST") {
+      // 油桶 $10,000/桶,可囤,存账号
+      const me = await currentUser(request, env);
+      if (!me) return err("请先登录再买油桶", 401);
+      if (me.cash < 10000) return err("现金不足，油桶 $10,000 一桶");
+      await env.DB.prepare("UPDATE users SET cash = cash - 10000, fuel_cans = fuel_cans + 1 WHERE id = ? AND cash >= 10000").bind(me.id).run();
+      const u = await env.DB.prepare("SELECT cash, fuel_cans FROM users WHERE id = ?").bind(me.id).first();
+      return json({ ok: true, cash: u.cash, fuelCans: u.fuel_cans });
+    }
+
+    if (path === "/api/use-fuel" && method === "POST") {
+      const me = await currentUser(request, env);
+      if (!me) return err("请先登录", 401);
+      if (!me.fuelCans) return err("没有油桶了，去车库买");
+      await env.DB.prepare("UPDATE users SET fuel_cans = fuel_cans - 1 WHERE id = ? AND fuel_cans > 0").bind(me.id).run();
+      const u = await env.DB.prepare("SELECT fuel_cans FROM users WHERE id = ?").bind(me.id).first();
+      return json({ ok: true, fuelCans: u.fuel_cans });
+    }
+
+    if (path === "/api/lose-car" && method === "POST") {
+      // 已购车辆爆炸:从已购列表移除,下一局车库不再出现,想开重新买
+      const me = await currentUser(request, env);
+      if (!me) return err("请先登录", 401);
+      const key = String(body.key || "");
+      if (!CAR_CATALOG[key]) return err("车辆不存在");
+      await env.DB.prepare("DELETE FROM owned_cars WHERE user_id = ? AND car_key = ?").bind(me.id, key).run();
+      return json({ ok: true, ownedCars: await ownedCarKeys(env, me.id) });
     }
 
     if (path === "/api/story" && method === "POST") {
