@@ -604,7 +604,8 @@
             <div id="home-redeem-msg" class="redeem-msg" style="margin-bottom:0; margin-top:5px;"></div>
           </div>
           <div style="font-size:14px; color:#fbbf24; font-weight:800; margin-bottom:6px;">📖 剧情存档：<span id="account-story">第一章</span></div>
-          <div style="font-size:14px; color:#67e8f9; font-weight:800; margin-bottom:10px;">🚗 车库车辆：<span id="account-cars">0</span> 辆</div>
+          <div style="font-size:14px; color:#67e8f9; font-weight:800; margin-bottom:6px;">🚗 车库车辆：<span id="account-cars">0</span> 辆</div>
+          <div style="font-size:14px; color:#38bdf8; font-weight:800; margin-bottom:10px;">⛵ 船：<span id="account-boats">0</span> 艘 · 🚁 直升机：<span id="account-helis">0</span> 架</div>
           <button id="btn-reset-story" class="account-btn ghost" type="button">重置剧情存档（回第一章）</button>
           <button id="btn-toggle-controls" class="secondary-btn" type="button">操作说明 / CONTROLS ▾</button>
           <div id="cover-controls-grid" class="controls-grid" style="display:none; margin-top:10px; margin-bottom:0;">
@@ -1565,7 +1566,9 @@
     // 地面/屋頂支撐高度:人物站屋頂、直升機停屋頂共用
     function terrainHeightAt(x, z) {
       if (x >= 248 && x <= 322 && z >= -12 && z <= 66) {
-        if (Math.hypot(x - HELIPAD.x, z - HELIPAD.z) < 7) return 1.15; // 停機坪
+        if (Math.hypot(x - HELIPAD.x, z - HELIPAD.z) < 7) return 1.15; // 主停機坪
+        for (const [px2, pz2] of [[290, 11], [306, 11], [290, 27], [290, 43], [306, 43], [290, -5], [306, -5], [306, 59]])
+          if (Math.hypot(x - px2, z - pz2) < 6) return 0.95; // 多架停機位
         return 0.8; // 人工島草坪
       }
       if (x >= 241 && x <= 251 && z >= 18 && z <= 36) return 0.8;  // 島上小碼頭
@@ -2103,6 +2106,14 @@
       const ring = new THREE.Mesh(new THREE.RingGeometry(5.6, 6.3, 28),
         new THREE.MeshBasicMaterial({ color: 0xf5c542, side: THREE.DoubleSide }));
       ring.rotation.x = -Math.PI / 2; ring.position.set(HELIPAD.x, 1.16, HELIPAD.z); scene.add(ring);
+      // 多架直升機停機位:島東側 2 列 x 3 排 + 北/南排(與 HELI_SLOTS 一致)
+      for (const [px2, pz2] of [[290, 11], [306, 11], [290, 27], [290, 43], [306, 43], [290, -5], [306, -5], [306, 59]]) {
+        const p2 = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.3, 24), padMat);
+        p2.position.set(px2, 0.8, pz2); p2.receiveShadow = true; scene.add(p2);
+        const r2 = new THREE.Mesh(new THREE.RingGeometry(4.8, 5.4, 24),
+          new THREE.MeshBasicMaterial({ color: 0xf5c542, side: THREE.DoubleSide }));
+        r2.rotation.x = -Math.PI / 2; r2.position.set(px2, 0.97, pz2); scene.add(r2);
+      }
       const hSign = makeNeonSign('直升機 HELI', '#f472b6', 16);
       hSign.position.set(HELIPAD.x, 5.5, HELIPAD.z - 9); hSign.rotation.y = Math.PI;
       scene.add(hSign);
@@ -3608,29 +3619,48 @@
     window.__layoutGarageCars = layoutGarageCars;
     window.__garageCatalog = GARAGE_CATALOG;
     window.__garageCars = garageCars;
-    // 已购船/直升机:每局停回码头泊位/人工岛停机坪
-    let ownedBoat = null, ownedHeli = null;
-    function layoutOwnedVessels(user) {
-      for (const [cur, set] of [[ownedBoat, v => ownedBoat = v], [ownedHeli, v => ownedHeli = v]]) {
-        if (cur) {
-          if (state.inCar === cur) { cur.speed = 0; exitCar(); }
-          scene.remove(cur.mesh);
-          const idx = cars.indexOf(cur); if (idx >= 0) cars.splice(idx, 1);
-          set(null);
-        }
+    // 已购船/直升机(可多辆):每局自动摆齐。船分配:总数 1 艘摆码头;>=2 艘岛边摆 1 艘、其余摆码头
+    // (总数=服务器 boatCount,摆放只是位置,不复制);直升机全摆人工岛停机位
+    const HELI_SLOTS = [
+      { x: 302, z: 27 }, { x: 306, z: 11 }, { x: 290, z: 11 }, { x: 290, z: 27 },
+      { x: 306, z: 43 }, { x: 290, z: 43 }, { x: 306, z: -5 }, { x: 290, z: -5 }, { x: 306, z: 59 }
+    ];
+    function boatBerthSlot(i) { // 码头泊位沿岸排开:27, 11, 43, -5, 59, -21, 75... 间距 16 不重叠
+      const seq = [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5];
+      const k = i < seq.length ? seq[i] : (i % 2 ? -1 : 1) * (Math.floor(i / 2) + 1);
+      return { x: BOAT_BERTH.x, z: 27 + k * 16, yaw: 0 };
+    }
+    let ownedBoats = [], ownedHelis = [];
+    function layoutOwnedVessels(user, opts) {
+      for (const cur of [...ownedBoats, ...ownedHelis]) {
+        if (state.inCar === cur) { cur.speed = 0; exitCar(); }
+        scene.remove(cur.mesh);
+        const idx = cars.indexOf(cur); if (idx >= 0) cars.splice(idx, 1);
       }
-      if (user && user.boatOwned) {
-        ownedBoat = addCar(BOAT_BERTH.x, BOAT_BERTH.z, BOAT_BERTH.yaw, '霁哥遊艇', 0x0e7490, 19, false, false, false, 'boat');
-        ownedBoat.vesselKey = 'boat';
+      ownedBoats = []; ownedHelis = [];
+      const boatCount = user ? (user.boatCount != null ? user.boatCount : (user.boatOwned ? 1 : 0)) : 0;
+      const heliCount = user ? (user.heliCount != null ? user.heliCount : (user.heliOwned ? 1 : 0)) : 0;
+      // 岛边泊位数:>=2 艘时 1 艘;在岛上刚买船(opts.boatAtIsland)时当场停岛边
+      const islandBoats = boatCount === 0 ? 0 : (opts && opts.boatAtIsland) ? 1 : (boatCount >= 2 ? 1 : 0);
+      for (let i = 0; i < boatCount - islandBoats; i++) {
+        const pos = boatBerthSlot(i);
+        const b = addCar(pos.x, pos.z, pos.yaw, '霁哥遊艇', 0x0e7490, 19, false, false, false, 'boat');
+        b.vesselKey = 'boat'; ownedBoats.push(b);
       }
-      if (user && user.heliOwned) {
-        ownedHeli = addCar(HELIPAD.x, HELIPAD.z, HELIPAD.yaw, '霁哥直升機', 0xd61f2c, 26, false, false, false, 'heli');
-        ownedHeli.alt = 1.15; ownedHeli.mesh.position.y = 1.15;
-        ownedHeli.vesselKey = 'heli';
+      for (let i = 0; i < islandBoats; i++) {
+        const b = addCar(ISLAND_BERTH.x, ISLAND_BERTH.z, ISLAND_BERTH.yaw, '霁哥遊艇', 0x0e7490, 19, false, false, false, 'boat');
+        b.vesselKey = 'boat'; ownedBoats.push(b);
+      }
+      for (let i = 0; i < heliCount; i++) {
+        const slot = HELI_SLOTS[i % HELI_SLOTS.length];
+        const tier = Math.floor(i / HELI_SLOTS.length); // 超过 9 架叠高一层停(极少)
+        const h = addCar(slot.x, slot.z, HELIPAD.yaw, '霁哥直升機', 0xd61f2c, 26, false, false, false, 'heli');
+        h.alt = terrainHeightAt(slot.x, slot.z) + tier * 4; h.mesh.position.y = h.alt;
+        h.vesselKey = 'heli'; ownedHelis.push(h);
       }
     }
     window.__layoutOwnedVessels = layoutOwnedVessels;
-    window.__ownedVessels = () => ({ boat: ownedBoat, heli: ownedHeli });
+    window.__ownedVessels = () => ({ boats: ownedBoats, helis: ownedHelis, boat: ownedBoats[0] || null, heli: ownedHelis[0] || null });
 
     function addCar(x, z, yaw, name, color, maxSpeed, isPolice = false, isTaxi = false, aiDrive = false, type = null) {
       if (!type) type = isPolice ? 'police' : isTaxi ? 'taxi' : 'sedan';
@@ -6325,17 +6355,17 @@
       };
       // ===== 碼頭買船 / 人工島買直升機 =====
       let marinaInside = '', marinaOpen = false;
-      const marinaItems = (place) => place === 'dock' ? [
-        { id: 'boat', icon: '⛵', name: '霁哥遊艇', meta: '開船往返人工島 · 耐久 600 · 炸了要重買', price: 30000000, owned: () => accountUser && accountUser.boatOwned, api: '/api/buy-boat' },
+      const marinaItems = (place) => place === 'dock' || place === 'islanddock' ? [
+        { id: 'boat', icon: '⛵', name: '霁哥遊艇', meta: '可買多艘 · 已擁有 ' + ((accountUser && accountUser.boatCount) || 0) + ' 艘 · 耐久 600 · 炸了要重買', price: 30000000, api: '/api/buy-boat' },
         { id: 'boatfuel', icon: '⛽', name: '船燃油', meta: '給船加滿油 · 已囤 ' + ((accountUser && accountUser.boatFuel) || 0) + ' 桶', price: 1000000, api: '/api/buy-fuel-kind', kind: 'boat' },
       ] : [
-        { id: 'heli', icon: '🚁', name: '霁哥直升機', meta: '只在人工島賣 · 耐久 800 · 炸了要重買 · 上升/下降鈕控制高度', price: 100000000, owned: () => accountUser && accountUser.heliOwned, api: '/api/buy-heli' },
+        { id: 'heli', icon: '🚁', name: '霁哥直升機', meta: '可買多架 · 已擁有 ' + ((accountUser && accountUser.heliCount) || 0) + ' 架 · 只在人工島賣 · 耐久 800 · 炸了要重買', price: 100000000, api: '/api/buy-heli' },
         { id: 'helifuel', icon: '🚁', name: '直升機燃油', meta: '給直升機加滿油 · 已囤 ' + ((accountUser && accountUser.heliFuel) || 0) + ' 桶', price: 10000000, api: '/api/buy-fuel-kind', kind: 'heli' },
         { id: 'boatfuel2', icon: '⛽', name: '船燃油', meta: '給船加滿油 · 已囤 ' + ((accountUser && accountUser.boatFuel) || 0) + ' 桶', price: 1000000, api: '/api/buy-fuel-kind', kind: 'boat' },
       ];
       const renderMarinaList = (place) => {
-        document.getElementById('marina-title').textContent = place === 'dock' ? '⚓ 碼頭 · MARINA' : '🏝️ 人工島 · 直升機專賣';
-        document.getElementById('marina-sub').innerHTML = (place === 'dock' ? '買船出海去人工島,直升機只在人工島賣' : '直升機全城只有這裡賣,開回城市隨便降') +
+        document.getElementById('marina-title').textContent = place === 'dock' ? '⚓ 碼頭 · MARINA' : place === 'islanddock' ? '⚓ 人工島小碼頭' : '🏝️ 人工島 · 直升機專賣';
+        document.getElementById('marina-sub').innerHTML = (place === 'dock' ? '買船出海去人工島(可買多艘,兩邊都有船不被困),直升機只在人工島賣' : place === 'islanddock' ? '島上也能買船(可買多艘),買的船停島邊泊位' : '直升機全城只有這裡賣(可買多架),開回城市隨便降') +
           '<br>當前持有現金：<strong style="color:#4ade80;">$' + state.cash.toLocaleString() + '</strong>';
         const list = document.getElementById('marina-list'); list.innerHTML = '';
         for (const item of marinaItems(place)) {
@@ -6343,9 +6373,7 @@
           row.innerHTML = '<div class="garage-swatch" style="background:#164e63;font-size:20px;display:flex;align-items:center;justify-content:center;">' + item.icon + '</div>' +
             '<div><div class="g-name">' + item.name + '</div><div class="g-meta">' + item.meta + ' · $' + item.price.toLocaleString() + '</div></div>';
           const btn = document.createElement('button'); btn.type = 'button';
-          const isOwned = item.owned && item.owned();
-          if (isOwned) { btn.textContent = '已擁有 ✓'; btn.className = 'garage-buy-btn owned'; btn.disabled = true; }
-          else if (state.cash < item.price) { btn.textContent = '現金不足'; btn.className = 'garage-buy-btn'; btn.disabled = true; }
+          if (state.cash < item.price) { btn.textContent = '現金不足'; btn.className = 'garage-buy-btn'; btn.disabled = true; }
           else {
             btn.textContent = '購買 $' + item.price.toLocaleString(); btn.className = 'garage-buy-btn';
             btn.addEventListener('click', async () => {
@@ -6358,13 +6386,13 @@
                 const data = await r.json().catch(() => ({}));
                 if (!r.ok) { msg.textContent = data.error || '購買失敗'; renderMarinaList(place); return; }
                 accountUser.cash = data.cash; state.cash = data.cash; lastSyncedCash = data.cash;
-                if (data.boatOwned) accountUser.boatOwned = true;
-                if (data.heliOwned) accountUser.heliOwned = true;
+                if (data.boatCount != null) { accountUser.boatCount = data.boatCount; accountUser.boatOwned = data.boatCount > 0; }
+                if (data.heliCount != null) { accountUser.heliCount = data.heliCount; accountUser.heliOwned = data.heliCount > 0; }
                 if (data.boatFuel != null) accountUser.boatFuel = data.boatFuel;
                 if (data.heliFuel != null) accountUser.heliFuel = data.heliFuel;
-                layoutOwnedVessels(accountUser);
+                layoutOwnedVessels(accountUser, { boatAtIsland: place === 'islanddock' && item.id === 'boat' });
                 msg.style.color = '#86efac';
-                msg.textContent = '✅ 已購買 ' + item.name + (item.id === 'boat' ? ',船已停在碼頭泊位!' : item.id === 'heli' ? ',直升機已停在停機坪!' : '!');
+                msg.textContent = '✅ 已購買 ' + item.name + (item.id === 'boat' ? (place === 'islanddock' ? ',船已停在島邊泊位!現有 ' + accountUser.boatCount + ' 艘' : ',船已停在碼頭泊位!現有 ' + accountUser.boatCount + ' 艘') : item.id === 'heli' ? ',直升機已停在停機坪!現有 ' + accountUser.heliCount + ' 架' : '!');
                 renderMarinaList(place); updateHUD(); refreshFuelBtn();
               } catch (e) { msg.textContent = '網絡連不上,購買失敗'; renderMarinaList(place); }
             });
@@ -6391,6 +6419,7 @@
         if (!state.inCar) {
           const px = state.playerPos.x, pz = state.playerPos.z;
           if (px > 104 && px < 135 && pz > 13 && pz < 41) place = 'dock';
+          else if (px > 239 && px < 256 && pz > 14 && pz < 40) place = 'islanddock';
           else if (px > 288 && px < 318 && pz > 12 && pz < 42) place = 'island';
         }
         if (place && place !== marinaInside) { marinaInside = place; toggleMarina(place); }
@@ -6398,10 +6427,18 @@
       };
       // 船/直升機爆炸:通知伺服器移除所有權
       window.__onVesselLost = async (kind) => {
-        if (accountUser) { if (kind === 'boat') accountUser.boatOwned = false; else accountUser.heliOwned = false; }
+        if (accountUser) {
+          if (kind === 'boat') { accountUser.boatCount = Math.max(0, (accountUser.boatCount || 0) - 1); accountUser.boatOwned = accountUser.boatCount > 0; }
+          else { accountUser.heliCount = Math.max(0, (accountUser.heliCount || 0) - 1); accountUser.heliOwned = accountUser.heliCount > 0; }
+        }
         try {
-          await fetch('/api/lose-vehicle', { method: 'POST', headers: { 'content-type': 'application/json' },
+          const r = await fetch('/api/lose-vehicle', { method: 'POST', headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ kind }) });
+          const data = await r.json().catch(() => ({}));
+          if (r.ok && accountUser) {
+            if (data.boatCount != null) accountUser.boatCount = data.boatCount;
+            if (data.heliCount != null) accountUser.heliCount = data.heliCount;
+          }
         } catch (e) {}
       };
       // 黑市商店:船/直升機燃油購買
@@ -6524,6 +6561,10 @@
         if (godEl) godEl.textContent = accountUser.godUnlocked ? '⭐ 无敌已解锁' : '';
         const carsEl = document.getElementById('account-cars');
         if (carsEl) carsEl.textContent = ((accountUser.ownedCars || []).length) + ' / ' + GARAGE_CATALOG.length;
+        const boatsEl = document.getElementById('account-boats');
+        if (boatsEl) boatsEl.textContent = accountUser.boatCount || 0;
+        const helisEl = document.getElementById('account-helis');
+        if (helisEl) helisEl.textContent = accountUser.heliCount || 0;
         const storyEl = document.getElementById('account-story');
         if (storyEl) storyEl.textContent = accountUser.storyDone
           ? '已通关 👑 龙城话事人'
