@@ -722,7 +722,7 @@
 
   <!-- Black Market Shop Modal -->
   <div id="shop-modal" class="modal-overlay" style="display:none;">
-    <div id="shop-card" class="modal-card" style="max-width:400px;">
+    <div id="shop-card" class="modal-card" style="max-width:400px;max-height:92dvh;overflow-y:auto;">
       <div class="modal-title" style="font-size:21px; margin-bottom:4px;">黑市補給商店 · BLACK MARKET</div>
       <p class="modal-sub" style="margin-bottom:14px;">當前持有現金：<strong id="shop-cash" style="color:#4ade80;">$500</strong></p>
 
@@ -756,6 +756,14 @@
           <div style="font-size:12px; color:#94a3b8; margin-top:2px;">切換 [4 手雷] 或按 [G] 投擲，大範圍炸傷敵人與車輛</div>
         </div>
         <button id="btn-buy-grenade" class="shop-buy-btn">$350 購買</button>
+      </div>
+
+      <div class="shop-item">
+        <div>
+          <div style="font-size:15px; font-weight:800; color:#f8fafc;">🛢️ 油桶</div>
+          <div style="font-size:12px; color:#94a3b8; margin-top:2px;">給車加滿油，可囤 · 現有 <span id="shop-fuel-count">0</span> 桶</div>
+        </div>
+        <button id="btn-buy-fuel-shop" class="shop-buy-btn">$10,000 購買</button>
       </div>
 
       <button id="btn-close-shop" class="secondary-btn" style="width:100%; margin-top:6px;">關閉商店 (B)</button>
@@ -4756,7 +4764,7 @@
             if (Math.abs(c.speed) > 0.5) c.fuel = Math.max(0, c.fuel - dt * (0.10 + Math.abs(c.speed) / c.maxSpeed * 0.30));
             if (c.fuel <= 0) {
               throttle = THREE.MathUtils.clamp(throttle, -0.12, 0.12);
-              if (!c.__fuelWarned) { c.__fuelWarned = true; showToast('⛽ 没油了!用油桶加油,或下车去车库买油桶'); }
+              if (!c.__fuelWarned) { c.__fuelWarned = true; showToast('⛽ 没油了!用油桶加油,或按 B 去黑市商店買油桶'); }
             } else if (c.fuel > 5) c.__fuelWarned = false;
           }
           targetSteer = THREE.MathUtils.clamp(targetSteer, -1, 1);
@@ -5362,6 +5370,8 @@
       document.getElementById('grenade-slot-count').textContent = `${state.grenades}`;
       const shopCash = document.getElementById('shop-cash');
       if (shopCash) shopCash.textContent = `$${state.cash}`;
+      const shopFuel = document.getElementById('shop-fuel-count');
+      if (shopFuel) shopFuel.textContent = `${(window.__fuelCans && window.__fuelCans()) || 0}`;
 
       const starsEl = document.getElementById('wanted-stars');
       const activeStars = Math.floor(state.wanted);
@@ -5659,10 +5669,11 @@
         if (b) b.textContent = '🛢️ 用油桶加油 (' + ((accountUser && accountUser.fuelCans) || 0) + ')';
       };
       window.__refreshFuelBtn = refreshFuelBtn;
+      window.__fuelCans = () => (accountUser && accountUser.fuelCans) || 0;
       document.getElementById('btn-use-fuel').addEventListener('click', async () => {
         const car = state.inCar;
         if (!car || car.type === 'bicycle') return;
-        if (!accountUser || !accountUser.fuelCans) { showToast('🛢️ 沒有油桶了,去公園東邊車庫買($10,000/桶)'); return; }
+        if (!accountUser || !accountUser.fuelCans) { showToast('🛢️ 沒有油桶了,按 B 去黑市商店買($10,000/桶)'); return; }
         if (car.fuel >= 99) { showToast('⛽ 油箱是滿的,不用加'); return; }
         try {
           const r = await fetch('/api/use-fuel', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
@@ -5720,6 +5731,25 @@
         showToast(`購買成功！現有手雷 ${state.grenades} 顆`);
       });
 
+      document.getElementById('btn-buy-fuel-shop').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        if (!accountUser) { showToast('請先登入再買油桶'); return; }
+        if (state.cash < 10000) { showToast('現金不足 $10,000！'); return; }
+        btn.disabled = true;
+        try {
+          await syncCash();
+          const r = await fetch('/api/buy-fuel', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok) { showToast(data.error || '購買失敗'); return; }
+          accountUser.cash = data.cash; accountUser.fuelCans = data.fuelCans;
+          state.cash = data.cash; lastSyncedCash = data.cash;
+          AudioSys.playPickup();
+          refreshFuelBtn();
+          updateHUD();
+          showToast(`🛢️ 油桶 +1，現有 ${data.fuelCans} 桶`);
+        } catch (err) { showToast('網絡連不上，購買失敗'); }
+        finally { btn.disabled = false; }
+      });
       document.getElementById('btn-map').addEventListener('click', () => toggleFullMap());
       document.getElementById('minimap-wrap').addEventListener('click', () => toggleFullMap());
       document.getElementById('btn-pause').addEventListener('click', () => togglePauseMenu());
