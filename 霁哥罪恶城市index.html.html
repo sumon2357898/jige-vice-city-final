@@ -35,6 +35,7 @@
     .star-active { color: #fbbf24; filter: drop-shadow(0 0 6px rgba(251,191,36,0.7)); }
     .star-police-flash { color: #ef4444; }
     .star-dim { color: rgba(255,255,255,0.2); }
+    #weather-display { font-size: 14px; font-weight: 800; color: #bae6fd; text-shadow: 0 2px 4px rgba(0,0,0,0.7); }
     #clock-display { font-size: 17px; font-weight: 800; color: #fde68a; font-variant-numeric: tabular-nums; text-shadow: 0 2px 4px rgba(0,0,0,0.7); }
     #cash-display { font-size: 20px; font-weight: 800; color: #4ade80; font-variant-numeric: tabular-nums; text-shadow: 0 2px 4px rgba(0,0,0,0.7); }
     .bar-wrap { width: 100%; height: 8px; background: rgba(255,255,255,0.15); border-radius: 99px; overflow: hidden; }
@@ -380,6 +381,7 @@
     #ammo-display { font-size:30px; line-height:1; font-weight:900; letter-spacing:1px; text-shadow:0 2px 3px #000,0 0 10px rgba(0,0,0,.85); }
     #cash-display { order:3; font-size:24px; line-height:1.18; margin-top:1px; color:#57d977; letter-spacing:1px; }
     #clock-display { order:4; font-size:14px; line-height:1.25; color:#fff; }
+    #weather-display { order:4; font-size:13px; line-height:1.2; }
     #hp-text { order:5; width:140px; font-size:10px; color:#e5e7eb; text-shadow:0 1px 3px #000; }
     #status-panel .bar-wrap { order:6; width:140px; height:5px; border-radius:2px; background:rgba(0,0,0,.55); border:1px solid rgba(255,255,255,.35); }
     #hp-bar { background:#57d977; }
@@ -554,6 +556,7 @@
         <span class="star-dim">★</span><span class="star-dim">★</span><span class="star-dim">★</span><span class="star-dim">★</span><span class="star-dim">★</span>
       </div>
       <div id="clock-display">☀️ 08:00</div>
+      <div id="weather-display">☀️ 晴</div>
       <div id="cash-display">$500</div>
       <div id="hp-text"><span>生命值 <b id="god-badge" style="display:none;color:#fbbf24;margin-left:4px;">[無敵]</b></span><span id="hp-num">100 / 100</span></div>
       <div class="bar-wrap"><div id="hp-bar"></div></div>
@@ -2162,6 +2165,7 @@
       ground.rotation.x = -Math.PI / 2;
       ground.receiveShadow = true;
       scene.add(ground);
+      window.__groundMesh = ground; // 天氣系統:雨天地面變濕反光
 
       // Lane dashes + crosswalks as instanced meshes (one draw call each)
       const dashMats = [];
@@ -3356,10 +3360,10 @@
       // 電梯(東牆):回大堂
       const cabX = ix + W / 2 - 1.7, cabZ = iz;
       room.cab = buildElevatorCab('room-' + room.tier, cabX, cabZ);
-      room.out = { x: cabX - 3.1, y: 0, z: cabZ };
+      room.out = { x: ix + 0.5, y: 0, z: cabZ }; // 出電梯走到房中東側,面朝西看床+落地窗(舊落點貼電梯+朝南只看沙發背/空牆)
       const rs = makeNeonSign('🛗 電梯', '#f5c542', 3.6);
       rs.position.set(cabX - 1.45, 4.35, cabZ); rs.rotation.y = -Math.PI / 2; scene.add(rs);
-      interiorSpots.push({ kind: 'hotel-elevator-down', def, room, x: cabX - 3.6, z: cabZ, label: '🛗 乘電梯下樓（回大堂）' });
+      interiorSpots.push({ kind: 'hotel-elevator-down', def, room, x: cabX - 2.3, z: cabZ, label: '🛗 乘電梯下樓（回大堂）' });
       chandelier(ix - 1, iz, 4.0);
       const light = new THREE.PointLight(0xfff1cf, 1.2, 40);
       light.position.set(ix, 4.1, iz); scene.add(light); (hotelDef.lights = hotelDef.lights || []).push(light);
@@ -3789,6 +3793,7 @@
           rideToast: '🛗 上升中… ' + room.name + ' ' + room.roomNo,
           doneBanner: '霁哥大酒店 · ' + room.name + ' ' + room.roomNo,
           doneToast: '🏨 到房間了！自由活動，點床睡覺才到明早；不睡可乘電梯下樓',
+          exitYaw: -Math.PI / 2, exitCamYaw: Math.PI / 2, exitDur: 2.2,
           camSrcOut: new THREE.Vector3(-336.8, 2.75, 312.5),
           camSrcCab: new THREE.Vector3(-328.55, 2.45, 313.75),
           camDstCab: new THREE.Vector3(room.cab.x + 0.75, 2.45, room.cab.z + 1.25),
@@ -3874,11 +3879,11 @@
         setElevatorDoors(r.dstDoors, ease(Math.min(1, el.t / 0.8)));
         if (el.t >= 0.85) next('exit');
       } else if (el.phase === 'exit') {
-        if (moveTo(r.dstOut, 1.25, -Math.PI / 2)) {
+        if (moveTo(r.dstOut, r.exitDur || 1.25, r.exitYaw !== undefined ? r.exitYaw : -Math.PI / 2)) {
           state.playerPos.set(r.dstOut.x, r.dstOut.y, r.dstOut.z);
           // 出口朝向:面向南(+z),相机在北侧上方——旧版相机在东侧陷进电梯间/轿厢墙(楼顶下半截全黑)
-          state.playerYaw = 0;
-          state.camYaw = Math.PI; state.camPitch = 0.22;
+          state.playerYaw = r.exitYaw !== undefined ? r.exitYaw : 0;
+          state.camYaw = r.exitCamYaw !== undefined ? r.exitCamYaw : Math.PI; state.camPitch = 0.22;
           state.playerVelY = 0; state.onGround = true;
           state.doorCooldownUntil = performance.now() + 1200;
           setElevatorDoors(r.dstDoors, 1);
@@ -5482,8 +5487,21 @@
       resolveCircleAABB(res.group.position, 0.45, 0);
       if (!isLandAt(res.group.position.x, res.group.position.z)) res.group.position.set(100, 0, 27);
       scene.add(res.group);
+      // 雨傘:下雨時行人撐傘(天氣系統控制顯隱),警察執勤不撐
+      let umbrella = null;
+      if (!isPolice) {
+        umbrella = new THREE.Group();
+        const canopy = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.38, 10),
+          new THREE.MeshStandardMaterial({ color: [0xef4444,0x3b82f6,0xf59e0b,0x10b981,0xec4899][Math.floor(Math.random()*5)], roughness: 0.6, side: THREE.DoubleSide }));
+        canopy.position.y = 2.32; umbrella.add(canopy);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.1, 6),
+          new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 }));
+        pole.position.set(0.28, 1.85, 0.1); pole.rotation.z = 0.18; umbrella.add(pole);
+        umbrella.visible = false;
+        res.group.add(umbrella);
+      }
       npcs.push({
-        isPolice, zone,
+        isPolice, zone, umbrella,
         mesh: res.group,
         limbs: res,
         hp: isPolice ? 90 : 50,
@@ -5505,7 +5523,7 @@
     function resolveCircleAABB(pos, radius, yOverride) {
       const y = yOverride !== undefined ? yOverride : (pos.y || 0);
       pos.x = THREE.MathUtils.clamp(pos.x, -430, 330);
-      pos.z = THREE.MathUtils.clamp(pos.z, -190, 650); // 室內房間在 z -60..575 遠處
+      pos.z = THREE.MathUtils.clamp(pos.z, -190, 800); // 室內房間在遠處:賭場 z575、酒店客房 608/1208/1808 在 z640/685/735(南牆743),上限須>743,否則豪華/總統套房出電梯被钳回 z650 虛空
       for (let i = 0; i < colliders.length; i++) {
         const b = colliders[i];
         if (b.venue && (b.venue.startsWith('generic-') !== !!state.contentLocked)) continue;
@@ -6855,6 +6873,182 @@
       const icon = (h >= 5 && h < 7) ? '🌅' : (h >= 7 && h < 17) ? '☀️' : (h >= 17 && h < 19.5) ? '🌇' : '🌙';
       return `${icon} ${hh}:${mm}`;
     }
+
+    // ================= 天氣系統 =================
+    // 晴/多云/阴/小雨/大雨/雷阵雨/雾(无雪)。按纪元时间6分钟一段哈希定天气,
+    // 所有玩家同一时刻同一天气(联机一致);段首45秒平滑过渡。室内不受雨/雾影响。
+    const WEATHER_TYPES = {
+      sunny:    { icon: '☀️', name: '晴',     rain: 0,    cloud: 0.05, dark: 0,    fogNear: 90,  fogFar: 520, sun: 1,    thunder: 0 },
+      cloudy:   { icon: '⛅', name: '多云',   rain: 0,    cloud: 0.55, dark: 0.18, fogNear: 85,  fogFar: 480, sun: 0.82, thunder: 0 },
+      overcast: { icon: '☁️', name: '阴',     rain: 0,    cloud: 1,    dark: 0.42, fogNear: 70,  fogFar: 420, sun: 0.55, thunder: 0 },
+      lightrain:{ icon: '🌦️', name: '小雨',   rain: 0.4,  cloud: 0.9,  dark: 0.38, fogNear: 60,  fogFar: 380, sun: 0.55, thunder: 0 },
+      heavyrain:{ icon: '🌧️', name: '大雨',   rain: 1,    cloud: 1,    dark: 0.55, fogNear: 42,  fogFar: 300, sun: 0.42, thunder: 0 },
+      thunder:  { icon: '⛈️', name: '雷阵雨', rain: 0.85, cloud: 1,    dark: 0.62, fogNear: 45,  fogFar: 310, sun: 0.38, thunder: 1 },
+      fog:      { icon: '🌫️', name: '雾',     rain: 0,    cloud: 0.7,  dark: 0.42, fogNear: 6,   fogFar: 78,  sun: 0.5,  thunder: 0 }
+    };
+    const WEATHER_WEIGHTS = [['sunny',30],['cloudy',20],['overcast',15],['lightrain',12],['heavyrain',8],['thunder',7],['fog',8]];
+    const WEATHER_SEG_MS = 6 * 60 * 1000; // 每段6分钟真实时间(=游戏6小时)
+    function weatherTypeForSegment(seg) {
+      let h = (seg * 2654435761) >>> 0; h ^= h >> 13; h = (h * 2246822519) >>> 0; h ^= h >> 15;
+      let r = h % 100;
+      for (const [k, w] of WEATHER_WEIGHTS) { if (r < w) return k; r -= w; }
+      return 'sunny';
+    }
+    let weatherOverride = null; // 测试/调试强制天气
+    const weatherState = { type: 'sunny', rain: 0, cloud: 0, dark: 0, fogNear: 90, fogFar: 520, sun: 1, thunder: 0, flash: 0, nextBolt: 0 };
+    window.__weatherRain = 0;
+    window.__weather = () => ({ ...weatherState });
+    window.__setWeather = (t) => { weatherOverride = WEATHER_TYPES[t] ? t : null; return weatherOverride; };
+    function computeWeather(nowMs) {
+      if (weatherOverride) return { type: weatherOverride, ...WEATHER_TYPES[weatherOverride] };
+      const seg = Math.floor(nowMs / WEATHER_SEG_MS);
+      const segT = (nowMs - seg * WEATHER_SEG_MS) / 1000; // 段内秒数
+      const cur = weatherTypeForSegment(seg), prev = weatherTypeForSegment(seg - 1);
+      const k = Math.min(1, segT / 45); // 段首45秒平滑过渡
+      const ease = k * k * (3 - 2 * k);
+      const A = WEATHER_TYPES[prev], B = WEATHER_TYPES[cur], out = { type: ease > 0.5 ? cur : prev };
+      for (const f of ['rain','cloud','dark','fogNear','fogFar','sun','thunder']) out[f] = A[f] + (B[f] - A[f]) * ease;
+      return out;
+    }
+    // 雨滴/水花/云/水洼(懒创建)
+    let rainPoints = null, splashPoints = null, cloudGroup = null, puddleGroup = null, rainAudio = null;
+    function buildWeatherFx() {
+      if (!scene || rainPoints) return;
+      const N = 900, pos = new Float32Array(N * 6); // 雨丝线段(每滴上下两点)
+      for (let i = 0; i < N; i++) {
+        const x = (Math.random()-0.5)*70, y = Math.random()*32, z = (Math.random()-0.5)*70;
+        pos[i*6] = x; pos[i*6+1] = y; pos[i*6+2] = z;
+        pos[i*6+3] = x + 0.09; pos[i*6+4] = y + 1.15; pos[i*6+5] = z;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      rainPoints = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xd6e9fb, transparent: true, opacity: 0.9 }));
+      rainPoints.frustumCulled = false; rainPoints.visible = false; scene.add(rainPoints);
+      const M = 260, spos = new Float32Array(M * 3);
+      for (let i = 0; i < M; i++) { spos[i*3] = (Math.random()-0.5)*46; spos[i*3+1] = 0.06; spos[i*3+2] = (Math.random()-0.5)*46; }
+      const sgeo = new THREE.BufferGeometry();
+      sgeo.setAttribute('position', new THREE.BufferAttribute(spos, 3));
+      splashPoints = new THREE.Points(sgeo, new THREE.PointsMaterial({ color: 0xdbeafe, size: 0.22, transparent: true, opacity: 0.8 }));
+      splashPoints.frustumCulled = false; splashPoints.visible = false; scene.add(splashPoints);
+      cloudGroup = new THREE.Group();
+      const cloudMat = new THREE.MeshStandardMaterial({ color: 0x9aa7b4, roughness: 1, transparent: true, opacity: 0.0 });
+      for (let i = 0; i < 26; i++) {
+        const c = new THREE.Mesh(new THREE.SphereGeometry(9 + Math.random()*13, 10, 8), cloudMat);
+        c.scale.y = 0.28;
+        c.position.set((Math.random()-0.5)*340, 56 + Math.random()*16, (Math.random()-0.5)*340);
+        cloudGroup.add(c);
+      }
+      cloudGroup.userData.mat = cloudMat; scene.add(cloudGroup);
+      puddleGroup = new THREE.Group();
+      const pudMat = new THREE.MeshStandardMaterial({ color: 0x2b4a63, roughness: 0.05, metalness: 0.65, transparent: true, opacity: 0 });
+      for (let i = 0; i < 46; i++) {
+        const pd = new THREE.Mesh(new THREE.CircleGeometry(1.1 + Math.random()*2.4, 18), pudMat);
+        pd.rotation.x = -Math.PI / 2;
+        const road = (Math.floor(Math.random()*5)-2) * 54;
+        if (Math.random() > 0.5) pd.position.set((Math.random()-0.5)*230, 0.045, road + (Math.random()-0.5)*9);
+        else pd.position.set(road + (Math.random()-0.5)*9, 0.045, (Math.random()-0.5)*230);
+        puddleGroup.add(pd);
+      }
+      puddleGroup.userData.mat = pudMat; puddleGroup.visible = false; scene.add(puddleGroup);
+    }
+    function setRainAudio(level) {
+      if (!AudioSys.ctx || AudioSys.muted) level = 0;
+      if (level > 0.02 && AudioSys.ctx && !rainAudio) {
+        const ctx = AudioSys.ctx;
+        const src = ctx.createBufferSource(); src.buffer = AudioSys.noiseBuf; src.loop = true;
+        const filt = ctx.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 1400;
+        const gain = ctx.createGain(); gain.gain.value = 0;
+        src.connect(filt); filt.connect(gain); gain.connect(AudioSys.master); src.start();
+        rainAudio = { src, gain };
+      }
+      if (rainAudio) rainAudio.gain.gain.setTargetAtTime(level * 0.16, AudioSys.ctx.currentTime, 0.6);
+    }
+    function playThunder() {
+      if (!AudioSys.ctx || AudioSys.muted) return;
+      const ctx = AudioSys.ctx, t = ctx.currentTime + 0.25 + Math.random() * 0.9; // 闪电后雷声稍迟
+      const src = ctx.createBufferSource(); src.buffer = AudioSys.noiseBuf; src.loop = true;
+      const filt = ctx.createBiquadFilter(); filt.type = 'lowpass';
+      filt.frequency.setValueAtTime(420, t); filt.frequency.exponentialRampToValueAtTime(55, t + 1.8);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.55, t + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 2.4);
+      src.connect(filt); filt.connect(gain); gain.connect(AudioSys.master);
+      src.start(t); src.stop(t + 2.6);
+    }
+    let lastWeatherHud = '';
+    function updateWeather(dt, rawDt) {
+      const w = computeWeather(Date.now());
+      Object.assign(weatherState, w);
+      const indoor = !!state.insideName;
+      const rain = indoor ? 0 : w.rain;
+      window.__weatherRain = rain;
+      buildWeatherFx();
+      // HUD 天气图标(室内也显示外面天气)
+      const hudText = WEATHER_TYPES[w.type].icon + ' ' + WEATHER_TYPES[w.type].name;
+      if (hudText !== lastWeatherHud) {
+        lastWeatherHud = hudText;
+        const el = document.getElementById('weather-display');
+        if (el) el.textContent = hudText;
+      }
+      // 雨滴跟随玩家下落循环
+      if (rainPoints) {
+        rainPoints.visible = rain > 0.03;
+        splashPoints.visible = rain > 0.1;
+        if (rainPoints.visible) {
+          const cx = state.playerPos.x, cz = state.playerPos.z;
+          const pos = rainPoints.geometry.attributes.position;
+          const fall = (26 + rain * 14) * Math.min(rawDt || dt, 0.1);
+          const drops = pos.count / 2;
+          const count = Math.floor(drops * Math.min(1, rain));
+          rainPoints.geometry.setDrawRange(0, count * 2);
+          for (let i = 0; i < count; i++) {
+            let y = pos.getY(i * 2) - fall;
+            let x = pos.getX(i * 2), z = pos.getZ(i * 2);
+            if (y < 0) { y = 28 + Math.random() * 5; x = cx + (Math.random()-0.5)*70; z = cz + (Math.random()-0.5)*70; }
+            pos.setXYZ(i * 2, x, y, z);
+            pos.setXYZ(i * 2 + 1, x + 0.09, y + 1.15, z);
+          }
+          pos.needsUpdate = true;
+          const spos = splashPoints.geometry.attributes.position;
+          splashPoints.geometry.setDrawRange(0, Math.floor(spos.count * Math.min(1, rain)));
+          for (let i = 0; i < spos.count; i++) {
+            if (Math.random() < 0.25) { spos.setX(i, cx + (Math.random()-0.5)*46); spos.setZ(i, cz + (Math.random()-0.5)*46); }
+            spos.setY(i, terrainHeightAt(spos.getX(i), spos.getZ(i)) + 0.07);
+          }
+          spos.needsUpdate = true;
+        }
+      }
+      // 云层漂移+浓度
+      if (cloudGroup) {
+        cloudGroup.userData.mat.opacity = indoor ? 0 : w.cloud * 0.82;
+        cloudGroup.userData.mat.color.setScalar(0.72 - w.dark * 0.45);
+        cloudGroup.position.x = ((performance.now() / 1000 * 1.1) % 80) - 40;
+        cloudGroup.visible = w.cloud > 0.08 && !indoor;
+      }
+      // 地面变湿:粗糙度下降反光+颜色变深;水洼显形
+      if (window.__groundMesh) {
+        const gm = window.__groundMesh.material;
+        gm.roughness = 0.94 - rain * 0.68;
+        const dk = 1 - rain * 0.30; gm.color.setRGB(dk, dk, dk * 1.02);
+      }
+      if (puddleGroup) {
+        puddleGroup.visible = rain > 0.08;
+        puddleGroup.userData.mat.opacity = Math.min(0.85, rain * 0.9);
+      }
+      // 行人撑伞
+      for (const n of npcs) if (n.umbrella) n.umbrella.visible = rain > 0.12 && !n.dead;
+      // 雨声(室内减弱)
+      setRainAudio(indoor ? w.rain * 0.25 : w.rain);
+      // 雷阵雨闪电
+      weatherState.flash = Math.max(0, weatherState.flash - (rawDt || dt) * 6);
+      if (w.thunder > 0.5 && !indoor && performance.now() > weatherState.nextBolt) {
+        weatherState.flash = 1;
+        weatherState.nextBolt = performance.now() + 3500 + Math.random() * 8000;
+        playThunder();
+      }
+      return w;
+    }
     function updateDayNight(dt) {
       // Advance: real 1 second = game 1 minute.
       if (dt > 0) state.gameTimeMinutes = (state.gameTimeMinutes + dt) % 1440;
@@ -6870,15 +7064,30 @@
       const mixC = (ca, cb) => new THREE.Color(ca).lerp(new THREE.Color(cb), t);
       const mixN = (na, nb) => na + (nb - na) * t;
       const night = mixN(a[9], b[9]);
+      const wx = updateWeather(dt, dt);
+      const wxIndoor = !!state.insideName;
       if (scene) {
         scene.background.copy(mixC(a[1], b[1]));
         if (scene.fog) scene.fog.color.copy(mixC(a[2], b[2]));
+        if (!wxIndoor) {
+          // 天气压暗天空/雾色,雾天大幅缩短能见度,闪电瞬间照亮
+          const grey = new THREE.Color(0x77879a);
+          scene.background.lerp(grey, wx.dark * 0.75);
+          if (scene.fog) {
+            scene.fog.color.lerp(grey, wx.dark * 0.8);
+            scene.fog.near = wx.fogNear; scene.fog.far = wx.fogFar;
+          }
+          if (weatherState.flash > 0) {
+            scene.background.lerp(new THREE.Color(0xe8f1ff), weatherState.flash * 0.75);
+            if (scene.fog) scene.fog.color.lerp(new THREE.Color(0xe8f1ff), weatherState.flash * 0.6);
+          }
+        } else if (scene.fog) { scene.fog.near = 90; scene.fog.far = 520; }
       }
-      if (renderer) renderer.toneMappingExposure = mixN(a[8], b[8]);
+      if (renderer) renderer.toneMappingExposure = mixN(a[8], b[8]) * (wxIndoor ? 1 : (1 - wx.dark * 0.22) + weatherState.flash * 0.9);
       if (hemiLight) {
         hemiLight.color.copy(mixC(a[3], b[3]));
         hemiLight.groundColor.copy(mixC(a[4], b[4]));
-        hemiLight.intensity = mixN(a[5], b[5]);
+        hemiLight.intensity = mixN(a[5], b[5]) * (wxIndoor ? 1 : (1 - wx.dark * 0.35) + weatherState.flash * 1.6);
       }
       // Sun path 06:00 east -> noon high -> 18:00 west; moon opposite.
       const sunAng = (hour - 6) / 12 * Math.PI;
@@ -6890,7 +7099,7 @@
         const dir = isDay ? sunDir : moonDir;
         sunLight.position.copy(dir).multiplyScalar(190);
         sunLight.color.copy(mixC(a[6], b[6]));
-        sunLight.intensity = mixN(a[7], b[7]);
+        sunLight.intensity = mixN(a[7], b[7]) * (wxIndoor ? 1 : wx.sun + weatherState.flash * 2.2);
       }
       if (sunMesh) {
         sunMesh.position.copy(sunDir).multiplyScalar(370);
@@ -7267,8 +7476,9 @@
           targetSteer = THREE.MathUtils.clamp(targetSteer, -1, 1);
           const brake = state.keys['Space'];
 
+          const wetRoad = (window.__weatherRain || 0) * (c.type === 'boat' || c.type === 'heli' ? 0 : 1); // 雨天路面濕滑
           if (brake) {
-            c.speed *= Math.pow(0.03, dt);
+            c.speed *= Math.pow(0.03 + wetRoad * 0.10, dt); // 雨天剎車距離變長
           } else if (Math.abs(throttle) > 0.05) {
             c.speed += throttle * c.accel * dt;
           } else {
@@ -7277,10 +7487,10 @@
           c.speed = THREE.MathUtils.clamp(c.speed, -c.reverse, c.maxSpeed);
 
           // Smoothly ramp steering angle so turning is steady and controllable
-          c.steerAngle += (targetSteer - c.steerAngle) * Math.min(1, dt * 7.5);
+          c.steerAngle += (targetSteer - c.steerAngle) * Math.min(1, dt * (7.5 - wetRoad * 2.6)); // 雨天轉向反應變遲鈍(打滑感)
           const speedRatio = Math.min(1, Math.abs(c.speed) / (c.twoWheel ? 3.5 : 5.5));
           const steerDir = c.speed >= 0 ? 1 : -1;
-          c.mesh.rotation.y += c.steerAngle * c.turnRate * speedRatio * steerDir * dt;
+          c.mesh.rotation.y += c.steerAngle * c.turnRate * (1 + wetRoad * 0.16) * speedRatio * steerDir * dt; // 雨天略甩尾
 
           // 直升機升降:Space/上升鈕上升,Ctrl/C/下降鈕下降;油盡緩慢迫降
           if (c.type === 'heli') {
@@ -7563,7 +7773,7 @@
             n.yaw = Math.atan2(away.x, away.z);
           } else {
             n.fleeing = false;
-            if (!n.isGang) n.speed = n.isPolice ? 3.0 : 2.6;
+            if (!n.isGang) n.speed = n.isPolice ? 3.0 : (window.__weatherRain > 0.15 ? 3.6 : 2.6); // 雨天行人加快腳步躲雨
             n.turnTimer -= dt;
             if (n.turnTimer <= 0) {
               n.turnTimer = 2.5 + Math.random() * 4;
