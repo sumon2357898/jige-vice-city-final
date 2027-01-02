@@ -2313,26 +2313,29 @@
     // ===== 室內美食菜單(不同室內賣不同美食,購買食用回血) =====
     const FOOD_MENUS = {
       shilin: { clerk: '阿珠', line: '帥哥!夜市剛開攤,蚵仔煎現煎的,珍奶半糖去冰最讚!', items: [
-        { icon: '🧋', name: '珍珠奶茶', price: 60, heal: 15, eat: 2, desc: 'Q彈珍珠+濃香奶茶' },
-        { icon: '🦪', name: '蚵仔煎', price: 120, heal: 30, eat: 3, desc: '夜市招牌,海味十足' },
-        { icon: '🍗', name: '大雞排', price: 180, heal: 45, eat: 4, desc: '比臉還大的脆皮雞排' },
-        { icon: '🍚', name: '滷肉飯套餐', price: 250, heal: 65, eat: 5, desc: '滷肉+滷蛋+青菜,吃飽吃滿' } ] },
+        { icon: '🧋', name: '珍珠奶茶', price: 60, heal: 15, eat: 2, gt: 30, desc: 'Q彈珍珠+濃香奶茶' },
+        { icon: '🦪', name: '蚵仔煎', price: 120, heal: 30, eat: 3, gt: 30, desc: '夜市招牌,海味十足' },
+        { icon: '🍗', name: '大雞排', price: 180, heal: 45, eat: 4, gt: 60, desc: '比臉還大的脆皮雞排' },
+        { icon: '🍚', name: '滷肉飯套餐', price: 250, heal: 65, eat: 5, gt: 60, desc: '滷肉+滷蛋+青菜,吃飽吃滿' } ] },
       ximen: { clerk: '小凱', line: '歡迎光臨!新出的冰淇淋超人氣,漢堡套餐也剛炸好!', items: [
-        { icon: '🍦', name: '彩虹冰淇淋', price: 80, heal: 20, eat: 2, desc: '三球彩虹,拍照超好看' },
-        { icon: '🍔', name: '雙層牛肉堡', price: 200, heal: 50, eat: 4, desc: '雙層牛肉+起司瀑布' },
-        { icon: '🍟', name: '炸雞薯條套餐', price: 320, heal: 75, eat: 5, desc: '炸雞+薯條+汽水,快樂全套' } ] },
+        { icon: '🍦', name: '彩虹冰淇淋', price: 80, heal: 20, eat: 2, gt: 30, desc: '三球彩虹,拍照超好看' },
+        { icon: '🍔', name: '雙層牛肉堡', price: 200, heal: 50, eat: 4, gt: 60, desc: '雙層牛肉+起司瀑布' },
+        { icon: '🍟', name: '炸雞薯條套餐', price: 320, heal: 75, eat: 5, gt: 60, desc: '炸雞+薯條+汽水,快樂全套' } ] },
       hotel: { clerk: '林經理', line: '先生您好,海濱酒店餐廳為您服務。主廚牛排是本店招牌。', items: [
-        { icon: '🫖', name: '英式下午茶', price: 800, heal: 60, eat: 6, desc: '三層點心塔+伯爵茶' },
-        { icon: '🥩', name: '主廚牛排', price: 2000, heal: 100, eat: 8, desc: '乾式熟成,入口即化,回滿血' },
-        { icon: '🦞', name: '龍蝦海鮮套餐', price: 5000, heal: 100, eat: 10, desc: '整隻龍蝦,帝王享受,回滿血' } ] },
+        { icon: '🫖', name: '英式下午茶', price: 800, heal: 60, eat: 6, gt: 60, desc: '三層點心塔+伯爵茶' },
+        { icon: '🥩', name: '主廚牛排', price: 2000, heal: 100, eat: 8, gt: 120, desc: '乾式熟成,入口即化,回滿血' },
+        { icon: '🦞', name: '龍蝦海鮮套餐', price: 5000, heal: 100, eat: 10, gt: 120, desc: '整隻龍蝦,帝王享受,回滿血' } ] },
       island: { clerk: '阿海', line: 'Aloha!剛摘的椰子冰冰涼涼,海鮮拼盤是今天現撈的!', items: [
-        { icon: '🥥', name: '冰椰子', price: 100, heal: 25, eat: 2, desc: '現開椰子,清甜解渴' },
-        { icon: '🍍', name: '熱帶水果盤', price: 300, heal: 45, eat: 3, desc: '鳳梨芒果西瓜,滿滿維他命' },
-        { icon: '🦐', name: '海島海鮮拼盤', price: 600, heal: 70, eat: 6, desc: '蝦蟹貝類,海島的味道' } ] }
+        { icon: '🥥', name: '冰椰子', price: 100, heal: 25, eat: 2, gt: 30, desc: '現開椰子,清甜解渴' },
+        { icon: '🍍', name: '熱帶水果盤', price: 300, heal: 45, eat: 3, gt: 30, desc: '鳳梨芒果西瓜,滿滿維他命' },
+        { icon: '🦐', name: '海島海鮮拼盤', price: 600, heal: 70, eat: 6, gt: 60, desc: '蝦蟹貝類,海島的味道' } ] }
     };
     const interiorNPCs = [];   // 室內店員/食客(靜態+輕微晃動)
     const interiorSpots = [];  // 互動點 {kind:'food'|'bank', def, x,z, label}
     window.__foodMenus = FOOD_MENUS;
+    // 進食推進遊戲時間:小吃/飲品+30分鐘,正餐+1小時,大餐+2小時
+    function foodTimeLabel(it){ const m=it.gt||30; return m>=120?'2小時':m>=60?'1小時':m+'分鐘'; }
+    window.__foodTimeLabel = foodTimeLabel;
     window.__interiorSpots = interiorSpots;
 
     // 圖案紋理:地面/牆面花紋(棋盤/菱格/條紋/波浪/大理石)
@@ -5713,7 +5716,7 @@
       lastTime = now;
 
       if (!state.paused && !state.wasted && !state.mapOpen) {
-        updateDayNight(window.__freezeClock ? 0 : Math.min(rawDt, 2)); // clock uses real elapsed time, frame-rate independent
+        updateDayNight((window.__freezeClock || state.eating) ? 0 : Math.min(rawDt, 2)); // clock uses real elapsed time, frame-rate independent
         // Police siren follows the nearest police car while wanted.
         if (state.wanted >= 1) {
           let nearest = 1e9;
@@ -7485,7 +7488,7 @@
           const row = document.createElement('div');
           row.className = 'food-item';
           row.innerHTML = '<div><div style="font-size:16px;font-weight:900;">' + it.icon + ' ' + it.name + '</div>' +
-            '<div style="font-size:12px;color:#94a3b8;margin-top:2px;">' + it.desc + ' · 回血 +' + it.heal + ' · ⏱进食 ' + (it.eat || 3) + ' 秒</div></div>';
+            '<div style="font-size:12px;color:#94a3b8;margin-top:2px;">' + it.desc + ' · 回血 +' + it.heal + ' · ⏱遊戲時間 +' + foodTimeLabel(it) + '（進食 ' + (it.eat || 3) + ' 秒）</div></div>';
           const btn = document.createElement('button');
           btn.className = 'food-buy-btn';
           btn.textContent = '$' + it.price + ' 購買食用';
@@ -7510,27 +7513,36 @@
       }
       function startEating(it) {
         const secs = it.eat || 3;
-        state.eating = { name: it.name, icon: it.icon, heal: it.heal, secs, startedAt: performance.now() };
+        const advance = it.gt || 30; // 遊戲分鐘
+        state.eating = { name: it.name, icon: it.icon, heal: it.heal, secs, advance, startClock: state.gameTimeMinutes, startedAt: performance.now() };
         const wrap = document.getElementById('eat-progress');
         const label = document.getElementById('eat-label');
         const bar = document.getElementById('eat-bar');
         wrap.style.display = 'block';
-        showToast(it.icon + ' 开始吃' + it.name + '（' + secs + '秒，进食中不能开火）');
+        showToast(it.icon + ' 开始吃' + it.name + '（遊戲時間 +' + foodTimeLabel(it) + '，进食中不能开火）');
         const timer = setInterval(() => {
           if (state.wasted) { clearInterval(timer); state.eating = null; wrap.style.display = 'none'; return; }
           const done = (performance.now() - state.eating.startedAt) / 1000;
           const left = Math.max(0, secs - done);
-          label.textContent = it.icon + ' 进食中：' + it.name + ' · 还剩 ' + left.toFixed(1) + ' 秒';
+          // 時鐘快速滾動、天色平滑漸變到新時間(ease in-out)
+          const prog = Math.min(1, done / secs);
+          const eased = prog < 0.5 ? 2 * prog * prog : 1 - Math.pow(-2 * prog + 2, 2) / 2;
+          state.gameTimeMinutes = (state.eating.startClock + advance * eased) % 1440;
+          if (typeof updateDayNight === 'function') updateDayNight(0);
+          const clockNow = formatClock(state.gameTimeMinutes);
+          label.textContent = it.icon + ' 进食中：' + it.name + ' · 🕐 ' + clockNow + ' · 还剩 ' + left.toFixed(1) + ' 秒';
           bar.style.width = Math.min(100, done / secs * 100) + '%';
           if (done >= secs) {
             clearInterval(timer);
+            state.gameTimeMinutes = (state.eating.startClock + advance) % 1440;
+            if (typeof updateDayNight === 'function') updateDayNight(0);
             state.eating = null;
             wrap.style.display = 'none';
             const gained = healPlayer(it.heal, null);
             updateHUD();
-            showToast(gained > 0 ? ('😋 吃完' + it.name + '，回血 +' + gained) : ('😋 吃完' + it.name + '，满血享受美味'));
+            showToast((gained > 0 ? ('😋 吃完' + it.name + '，回血 +' + gained) : ('😋 吃完' + it.name + '，满血享受美味')) + ' · 🕐 ' + formatClock(state.gameTimeMinutes));
           }
-        }, 100);
+        }, 50);
       }
       window.__startEating = startEating;
       function openFoodMenuKeepMsg(def, text) {
