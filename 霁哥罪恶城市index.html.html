@@ -844,6 +844,18 @@
     </div>
   </div>
 
+  <!-- 建築場所面板:夜總會/酒店/財經中心/別墅/倉庫/賭場 -->
+  <div id="venue-modal" class="modal-overlay" style="display:none; z-index:66;">
+    <div class="modal-card" style="max-width:460px; width:min(94vw,460px); max-height:92dvh; overflow-y:auto;">
+      <div class="modal-title" id="venue-title" style="font-size:22px;">🏢 場所</div>
+      <p class="modal-sub" id="venue-sub" style="margin-bottom:12px;"></p>
+      <div id="venue-extra"></div>
+      <div id="venue-list"></div>
+      <div id="venue-msg" style="min-height:18px; font-size:13px; font-weight:700; color:#fda4af; text-align:center;"></div>
+      <button class="secondary-btn" id="btn-close-venue" style="width:100%; margin-top:6px;">離開</button>
+    </div>
+  </div>
+
   <!-- Garage / Buy Cars Modal -->
   <div id="garage-modal" class="modal-overlay" style="display:none;">
     <div id="garage-card" class="modal-card">
@@ -1714,6 +1726,7 @@
     function supportHeightAt(x, z, belowY) {
       let y = terrainHeightAt(x, z);
       for (const r of roofs) {
+        if (r.venue && (r.venue.startsWith('generic-') !== !!state.contentLocked)) continue;
         if (belowY !== undefined && r.y > belowY + 0.75) continue;
         if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ && r.y > y) y = r.y;
       }
@@ -1929,7 +1942,8 @@
       lastMouseY: 0,
       joyVec: { x: 0, y: 0 },
       touchFiring: false,
-      gameTimeMinutes: 480 // 08:00 start; real 1s = game 1min
+      gameTimeMinutes: 480, // 08:00 start; real 1s = game 1min
+      contentLocked: false // 劇情未通關:銀行/手機/新建築/龍蝦牛排不出現
     };
 
     window.__gameState = state;
@@ -1951,6 +1965,8 @@
     const colliders = [];     // { minX, maxX, minZ, maxZ, h }
     const roofs = [];         // { minX, maxX, minZ, maxZ, y } 可站/可停屋頂
     const enterables = [];    // 可進入大樓 {name, door:{x,z}, inside:{x,z}, exit:{x,z}}
+    const venueGroups = {};   // 劇情門控:新建築組/普通建築組切換顯隱
+    window.__venueGroups = venueGroups;
     const cars = [];          // vehicle objects
     const npcs = [];          // pedestrian & police objects
     const bullets = [];       // visual tracer lines
@@ -2086,6 +2102,27 @@
     // 5. BUILD CITY (ROADS, HOUSES, SKYSCRAPERS, TREES)
     // =========================================================
     const AC_POSITIONS = [];
+    // 劇情門控分組:新建築與普通建築雙建,按通關狀態切換(碰撞/屋頂/小地圖同步標記)
+    function buildInGroup(kind, fn) {
+      const beforeChildren = new Set(scene.children);
+      const c0 = colliders.length, r0 = roofs.length, m0 = minimapBuildings.length;
+      fn();
+      const group = new THREE.Group();
+      for (const child of [...scene.children]) if (!beforeChildren.has(child)) group.add(child);
+      scene.add(group);
+      venueGroups[kind] = group;
+      for (let i = c0; i < colliders.length; i++) colliders[i].venue = kind;
+      for (let i = r0; i < roofs.length; i++) roofs[i].venue = kind;
+      for (let i = m0; i < minimapBuildings.length; i++) minimapBuildings[i].venue = kind;
+      return group;
+    }
+    function genericBlock(cx, cz, seedBase) {
+      const offsets = [[-9, -9], [9, -9], [-9, 9], [9, 9]];
+      offsets.forEach(([ox, oz], idx) => {
+        if (idx % 2 === 0) addHouse(cx + ox, cz + oz);
+        else addBuilding(cx + ox, cz + oz, 12, 12, 10 + (idx * 3), seedBase + idx, idx === 1 ? '#ff2e88' : '#00c2d8');
+      });
+    }
     function buildCity() {
       const vis = visAssets();
       AC_POSITIONS.length = 0;
@@ -2171,7 +2208,18 @@
           const blockType = (Math.abs(bx + bz) % 4);
           const seedBase = (bx + 2) * 4 + (bz + 2);
           if (bx === 1 && bz === -1) {
-            buildBankExterior(cx, cz); // 公園東北:霁哥銀行(石柱金招牌,可進入存取錢)
+            buildInGroup('bank', () => buildBankExterior(cx, cz)); // 公園東北:霁哥銀行(通關後出現)
+            buildInGroup('generic-bank', () => genericBlock(cx, cz, seedBase));
+          } else if (bx === -1 && bz === 1) {
+            buildInGroup('club', () => buildClubExterior(cx, cz)); // 蘭桂坊夜總會(通關後出現)
+            buildInGroup('generic-club', () => genericBlock(cx, cz, seedBase));
+          } else if (bx === 0 && bz === -2) {
+            buildInGroup('hotel', () => buildHotelExterior(cx, cz)); // 霁哥大酒店(通關後出現)
+            buildInGroup('generic-hotel', () => genericBlock(cx, cz, seedBase));
+          } else if (bx === 1 && bz === -2) {
+            buildInGroup('finance', () => buildFinanceExterior(cx - 8, cz)); // 信義財經中心(通關後換裝;樓高與劇情最終章一致)
+            buildInGroup('generic-finance', () => addBuilding(cx - 8, cz, 14, 28, 31, seedBase, '#38bdf8'));
+            addBuilding(cx + 9, cz, 12, 26, 18 + ((Math.abs(bx * 5 + bz * 11) % 4) * 6), seedBase + 3, '#ec4899');
           } else if (bx === 1 && bz === 0) {
             buildGarage(cx, cz); // 公園東側:車庫(購車+已購車輛停放)
           } else if (bx === 0 && bz === 0) {
@@ -2280,10 +2328,13 @@
       const lawn = box(74, 0.5, 78, grassMat2, ISLAND.x, 0.55, ISLAND.z); lawn.castShadow = false;
       // 島上小碼頭(西側)
       const isleDeck = box(10, 0.8, 18, deckMat, 246, 0.4, 27); isleDeck.castShadow = false;
-      // 建築:酒店+別墅x2
+      // 建築:酒店+賭場+別墅+倉庫(第三批換血:各具特色可進入)
       addBuilding(272, 2, 16, 14, 22, 7, '#22d3ee');
-      addBuilding(272, 52, 14, 12, 14, 11, '#ec4899');
-      addBuilding(292, 54, 12, 12, 10, 5, '#facc15');
+      buildInGroup('casino', () => buildCasinoExterior(257, 2));   // 島西北:賭場(通關後出現,驗資2億入場)
+      buildInGroup('villa', () => buildVillaExterior(272, 52));   // 度假別墅+泳池(通關後出現)
+      buildInGroup('generic-villa', () => addBuilding(272, 52, 14, 12, 14, 11, '#ec4899'));
+      buildInGroup('warehouse', () => buildWarehouseExterior(292, 54)); // 島上倉庫(通關後出現)
+      buildInGroup('generic-warehouse', () => addBuilding(292, 54, 12, 12, 10, 5, '#facc15'));
       addTree(262, 12); addTree(262, 44); addTree(312, 8); addTree(314, 48);
       // 停機坪
       const padMat = new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.9 });
@@ -2331,7 +2382,9 @@
         { icon: '🦐', name: '海島海鮮拼盤', price: 600, heal: 70, eat: 6, gt: 60, desc: '蝦蟹貝類,海島的味道' } ] }
     };
     const interiorNPCs = [];   // 室內店員/食客(靜態+輕微晃動)
-    const interiorSpots = [];  // 互動點 {kind:'food'|'bank', def, x,z, label}
+    const interiorSpots = [];  // 互動點 {kind:'food'|'bank'|場所kind, def, x,z, label}
+    const venueAnim = { tiles: [], ball: null, lasers: [], dancers: [], clubLight: null, slotLights: [] };
+    window.__venueAnim = venueAnim;
     window.__foodMenus = FOOD_MENUS;
     // 進食推進遊戲時間:小吃/飲品+30分鐘,正餐+1小時,大餐+2小時
     function foodTimeLabel(it){ const m=it.gt||30; return m>=120?'2小時':m>=60?'1小時':m+'分鐘'; }
@@ -2426,6 +2479,276 @@
       minimapBuildings.push({ x: cx, z: cz, w: 30, d: 24, color: '#b45309' });
     }
 
+
+    // ===== 第三批建築換血:夜總會/酒店/信義財經中心/別墅/倉庫/賭場(照銀行標準) =====
+    function vMat(color, rough, metal, emissive) {
+      return new THREE.MeshStandardMaterial({ color, roughness: rough == null ? 0.85 : rough, metalness: metal || 0,
+        emissive: emissive || 0x000000, emissiveIntensity: emissive ? 0.55 : 0 });
+    }
+    function neonStrip(w, color, x, y, z, ry) {
+      const m = new THREE.MeshBasicMaterial({ color });
+      dayNightMats.neon.push({ mat: m, base: new THREE.Color(color) });
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, 0.16), m);
+      mesh.position.set(x, y, z); if (ry) mesh.rotation.y = ry; scene.add(mesh); return mesh;
+    }
+    function ropeQueue(x, z, len, ry) {
+      const gold = vMat(0xf5c542, 0.3, 0.75);
+      const n = Math.max(2, Math.round(len / 3));
+      for (let i = 0; i < n; i++) {
+        const t = i / (n - 1) - 0.5;
+        const px = x + Math.cos(ry || 0) * len * t, pz = z - Math.sin(ry || 0) * len * t;
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 1.05, 10), gold);
+        post.position.set(px, 0.55, pz); scene.add(post);
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), gold);
+        ball.position.set(px, 1.15, pz); scene.add(ball);
+      }
+      const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, len, 8), vMat(0xb91c1c, 0.95));
+      rope.rotation.z = Math.PI / 2; rope.rotation.y = ry || 0; rope.position.set(x, 0.95, z); scene.add(rope);
+    }
+    function windowGrid(cx, cz, w, floors, cols, faceZ, color) {
+      const winMat = new THREE.MeshBasicMaterial({ color });
+      dayNightMats.neon.push({ mat: winMat, base: new THREE.Color(color) });
+      for (let f = 0; f < floors; f++) for (let c = 0; c < cols; c++) {
+        if ((f * 7 + c * 3) % 5 === 0) continue;
+        box(w / cols * 0.55, 1.5, 0.12, winMat, cx - w / 2 + w / cols * (c + 0.5), 4.2 + f * 2.9, faceZ).castShadow = false;
+      }
+    }
+
+    // 夜總會外觀:深紫樓身+粉紫霓虹+紅毯+保安排隊(蘭桂坊整街區)
+    function buildClubExterior(cx, cz) {
+      const body = vMat(0x2a1245, 0.7), trim = vMat(0x12061f, 0.6);
+      box(30, 12, 18, body, cx, 6.25, cz);
+      box(31.5, 1.0, 19.5, trim, cx, 12.7, cz);
+      box(26, 2.0, 15, vMat(0x3b1a63, 0.7), cx, 14.0, cz);
+      box(31, 1.2, 19, trim, cx, 0.6, cz);
+      windowGrid(cx, cz, 26, 3, 8, cz + 9.08, 0xff9de2);
+      neonStrip(30.5, 0xff2e88, cx, 11.6, cz + 9.25);
+      neonStrip(30.5, 0x22d3ee, cx, 3.9, cz + 9.25);
+      neonStrip(18.5, 0xa855f7, cx - 15.25, 11.6, cz, Math.PI / 2);
+      neonStrip(18.5, 0xa855f7, cx + 15.25, 11.6, cz, Math.PI / 2);
+      const sign = makeNeonSign('🍸 夜總會 CLUB', '#ff2e88', 19);
+      sign.position.set(cx, 14.1, cz + 7.7); scene.add(sign);
+      const sign2 = makeNeonSign('霁哥夜總會', '#e879f9', 10);
+      sign2.position.set(cx, 8.3, cz + 9.3); scene.add(sign2);
+      // 玻璃門+門廊燈柱
+      box(6, 4.2, 0.3, vMat(0x1e1b4b, 0.2, 0.5, 0x701a75), cx, 2.35, cz + 9.1);
+      for (const ox of [-4.6, 4.6]) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 5.2, 12), vMat(0xf5c542, 0.35, 0.7));
+        col.position.set(cx + ox, 2.6, cz + 10.6); scene.add(col);
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 12), new THREE.MeshBasicMaterial({ color: 0xff9de2 }));
+        orb.position.set(cx + ox, 5.5, cz + 10.6); scene.add(orb);
+        colliders.push({ minX: cx + ox - 0.45, maxX: cx + ox + 0.45, minZ: cz + 10.15, maxZ: cz + 11.05, h: 5.2 });
+      }
+      box(11, 0.5, 3.4, trim, cx, 5.15, cz + 10.4);
+      // 紅毯+排隊欄+保安+排隊客人
+      box(4.4, 0.08, 9, vMat(0x991b1b, 1), cx, 0.3, cz + 13.5).castShadow = false;
+      ropeQueue(cx - 3.1, cz + 13.5, 8, Math.PI / 2);
+      ropeQueue(cx + 3.1, cz + 13.5, 8, Math.PI / 2);
+      addInteriorNPC(cx - 2.2, cz + 11.3, 0x111827, 0x111827, 0, false);
+      addInteriorNPC(cx + 2.2, cz + 11.3, 0x111827, 0x111827, 0, false);
+      addInteriorNPC(cx + 4.4, cz + 14.5, 0xec4899, 0x22262e, Math.PI, false);
+      addInteriorNPC(cx + 4.4, cz + 16.5, 0x38bdf8, 0x334155, Math.PI, false);
+      addPlant(cx - 13, cz + 11, 1.4); addPlant(cx + 13, cz + 11, 1.4);
+      colliders.push({ minX: cx - 15, maxX: cx + 15, minZ: cz - 9, maxZ: cz + 9.2, h: 13 });
+      roofs.push({ minX: cx - 15.4, maxX: cx + 15.4, minZ: cz - 9.4, maxZ: cz + 9.4, y: 13.2 });
+      minimapBuildings.push({ x: cx, z: cz, w: 30, d: 18, color: '#a21caf' });
+    }
+
+    // 酒店外觀:奶油金高層+門廊+行李車+門童(大安整街區)
+    function buildHotelExterior(cx, cz) {
+      const cream = vMat(0xf3ead2, 0.8), gold = vMat(0xf5c542, 0.3, 0.75), brown = vMat(0x6b4423, 0.8);
+      box(24, 34, 20, cream, cx, 17.25, cz);
+      box(25.5, 1.2, 21.5, brown, cx, 34.8, cz);
+      box(18, 2.4, 15, cream, cx, 36.4, cz);
+      box(25, 1.4, 21, brown, cx, 0.7, cz);
+      for (let f = 0; f < 10; f++) box(24.4, 0.35, 20.4, gold, cx, 4.6 + f * 3.05, cz).castShadow = false;
+      windowGrid(cx, cz, 20, 10, 6, cz + 10.08, 0xffd9a0);
+      const sign = makeNeonSign('🏨 霁哥大酒店', '#f5c542', 17);
+      sign.position.set(cx, 36.5, cz + 7.7); scene.add(sign);
+      const sign2 = makeNeonSign('JIGE HOTEL', '#ffd700', 9);
+      sign2.position.set(cx, 6.4, cz + 10.3); scene.add(sign2);
+      // 門廊:頂棚+金柱+紅毯+台階
+      box(14, 0.6, 6.5, brown, cx, 5.6, cz + 12.6);
+      box(14.4, 0.35, 6.9, gold, cx, 5.95, cz + 12.6);
+      for (const ox of [-6.2, -2.1, 2.1, 6.2]) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.4, 5.4, 12), cream);
+        col.position.set(cx + ox, 2.7, cz + 15.2); scene.add(col);
+        colliders.push({ minX: cx + ox - 0.45, maxX: cx + ox + 0.45, minZ: cz + 14.75, maxZ: cz + 15.65, h: 5.4 });
+      }
+      box(7, 4.6, 0.3, vMat(0x7dd3fc, 0.15, 0.6, 0x1e3a5f), cx, 2.55, cz + 10.1);
+      box(5, 0.08, 8.5, vMat(0x991b1b, 1), cx, 0.3, cz + 14.2).castShadow = false;
+      // 行李車:金框+行李箱
+      const cartX = cx + 8.6, cartZ = cz + 13.4;
+      box(1.7, 0.18, 1.0, gold, cartX, 0.55, cartZ);
+      for (const [ox, oz] of [[-0.75, -0.4], [0.75, -0.4], [-0.75, 0.4], [0.75, 0.4]])
+        box(0.1, 2.0, 0.1, gold, cartX + ox, 1.5, cartZ + oz);
+      box(1.7, 0.12, 1.0, gold, cartX, 2.55, cartZ);
+      box(1.2, 0.8, 0.75, vMat(0xbe185d, 0.7), cartX, 1.05, cartZ);
+      box(1.0, 0.65, 0.65, vMat(0x155e75, 0.7), cartX, 1.8, cartZ);
+      addInteriorNPC(cx - 3.4, cz + 12.2, 0x7c2d12, 0x111827, 0, false); // 門童
+      addInteriorNPC(cx + 7.2, cz + 12.4, 0x38bdf8, 0x334155, Math.PI, false);
+      addPlant(cx - 10.5, cz + 12, 1.5); addPlant(cx + 10.5, cz + 12, 1.5);
+      colliders.push({ minX: cx - 12, maxX: cx + 12, minZ: cz - 10, maxZ: cz + 10.2, h: 34 });
+      roofs.push({ minX: cx - 12.4, maxX: cx + 12.4, minZ: cz - 10.4, maxZ: cz + 10.4, y: 35.4 });
+      minimapBuildings.push({ x: cx, z: cz, w: 24, d: 20, color: '#b45309' });
+    }
+
+    // 信義財經中心:玻璃幕牆金融大廈(西塔,14x28x31,屋頂32.05與劇情最終章一致)
+    function buildFinanceExterior(cx, cz) {
+      const glass = vMat(0x155e8a, 0.12, 0.65, 0x0c2d4d), steel = vMat(0x94a3b8, 0.35, 0.8), stone = vMat(0xd6cfc0, 0.8);
+      box(14, 31, 28, glass, cx, 15.75, cz);
+      box(15, 1.0, 29, steel, cx, 31.6, cz);
+      box(11, 1.8, 22, vMat(0x1e3a5f, 0.4, 0.5), cx, 32.9, cz);
+      box(14.6, 3.6, 28.6, stone, cx, 1.8, cz); // 石材裙樓
+      // 幕牆豎框+橫框(南/東/西三面)
+      for (let i = 0; i <= 6; i++) {
+        box(0.22, 27, 0.18, steel, cx - 6.3 + i * 2.1, 17.5, cz + 14.08).castShadow = false;
+        box(0.18, 27, 0.22, steel, cx - 7.08, 17.5, cz - 12.6 + i * 4.2).castShadow = false;
+        box(0.18, 27, 0.22, steel, cx + 7.08, 17.5, cz - 12.6 + i * 4.2).castShadow = false;
+      }
+      for (let f = 0; f < 9; f++) box(14.3, 0.28, 28.3, steel, cx, 5.4 + f * 3.0, cz).castShadow = false;
+      windowGrid(cx, cz, 12, 8, 5, cz + 14.16, 0xbfe9ff);
+      const sign = makeNeonSign('信義財經中心', '#7dd3fc', 13);
+      sign.position.set(cx, 29.6, cz + 14.35); scene.add(sign);
+      const sign2 = makeNeonSign('FINANCE CENTER', '#38bdf8', 8);
+      sign2.position.set(cx, 5.6, cz + 14.45); scene.add(sign2);
+      // 入口雨棚+台階+旗杆+保安
+      box(9, 0.45, 4.2, steel, cx, 4.7, cz + 15.8);
+      for (const ox of [-4, 4]) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 4.6, 12), steel);
+        col.position.set(cx + ox, 2.3, cz + 17.4); scene.add(col);
+        colliders.push({ minX: cx + ox - 0.4, maxX: cx + ox + 0.4, minZ: cz + 17.0, maxZ: cz + 17.8, h: 4.6 });
+      }
+      box(5.6, 3.8, 0.3, vMat(0x0b1220, 0.2, 0.5, 0x164e63), cx, 2.1, cz + 14.35);
+      for (let i = 0; i < 3; i++) box(10 - i * 1.6, 0.3, 1.3, stone, cx, 0.15 + i * 0.28, cz + 17.6 - i * 1.0).castShadow = false;
+      for (const ox of [-6.4, 6.4]) {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 9, 8), steel);
+        pole.position.set(cx + ox, 4.5, cz + 16.8); scene.add(pole);
+        box(1.9, 1.15, 0.06, vMat(ox < 0 ? 0x0284c7 : 0xf5c542, 0.9), cx + ox + 0.98, 8.3, cz + 16.8);
+      }
+      addInteriorNPC(cx - 3.2, cz + 15.6, 0x111827, 0x111827, 0, false);
+      addInteriorNPC(cx + 3.2, cz + 15.6, 0x111827, 0x111827, 0, false);
+      addPlant(cx - 5.6, cz + 15.4, 1.2); addPlant(cx + 5.6, cz + 15.4, 1.2);
+      colliders.push({ minX: cx - 7, maxX: cx + 7, minZ: cz - 14, maxZ: cz + 14.3, h: 31 });
+      roofs.push({ minX: cx - 6.7, maxX: cx + 6.7, minZ: cz - 13.7, maxZ: cz + 13.7, y: 32.05 }); // 與劇情樓頂降落一致
+      minimapBuildings.push({ x: cx, z: cz, w: 14, d: 28, color: '#155e8a' });
+    }
+
+    // 人工島別墅:白牆現代別墅+泳池+遮陽傘
+    function buildVillaExterior(cx, cz) {
+      const white = vMat(0xf8fafc, 0.75), wood = vMat(0x8a6b42, 0.85), glass = vMat(0x7dd3fc, 0.15, 0.6, 0x155e75);
+      box(14, 9, 12, white, cx, 5.3, cz);
+      box(15.6, 0.7, 13.6, wood, cx, 10.1, cz);
+      box(10, 2.0, 8, white, cx - 1, 11.3, cz - 1);
+      box(12, 3.2, 0.3, glass, cx, 2.6, cz + 6.1);       // 落地玻璃
+      box(12, 2.2, 0.3, glass, cx, 7.2, cz + 6.1);
+      for (let i = 0; i < 5; i++) box(0.3, 3.4, 0.36, wood, cx - 5 + i * 2.5, 2.6, cz + 6.12);
+      box(13, 0.35, 2.6, wood, cx, 5.6, cz + 7.0);        // 陽台
+      const sign = makeNeonSign('🏝️ 海島別墅', '#4ade80', 10);
+      sign.position.set(cx, 9.0, cz + 6.35); scene.add(sign);
+      // 泳池(西側)+躺椅+遮陽傘
+      const poolX = cx - 13, poolZ = cz;
+      box(8.6, 0.7, 10.6, vMat(0xe7e5e4, 0.9), poolX, 0.85, poolZ).castShadow = false;
+      const water = box(7.6, 0.25, 9.6, vMat(0x22d3ee, 0.15, 0.1, 0x0e7490), poolX, 1.12, poolZ);
+      water.castShadow = false;
+      colliders.push({ minX: poolX - 4.3, maxX: poolX + 4.3, minZ: poolZ - 5.3, maxZ: poolZ + 5.3, h: 1.2 });
+      for (const oz of [-3, 0.5]) {
+        const chair = box(1.0, 0.25, 2.6, vMat(0xf472b6, 0.9), poolX + 5.6, 1.0, poolZ + oz);
+        chair.rotation.x = -0.18;
+      }
+      const umbPole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 3.2, 8), wood);
+      umbPole.position.set(poolX + 5.6, 2.4, poolZ - 1.2); scene.add(umbPole);
+      const umb = new THREE.Mesh(new THREE.ConeGeometry(2.3, 0.8, 10), vMat(0xfacc15, 0.9));
+      umb.position.set(poolX + 5.6, 4.1, poolZ - 1.2); scene.add(umb);
+      addInteriorNPC(poolX + 5.6, poolZ + 3.4, 0xec4899, 0xf8fafc, Math.PI, false);
+      addTree(cx + 9.5, cz + 5); addPlant(cx - 6.4, cz + 7.4, 1.3); addPlant(cx + 6.4, cz + 7.4, 1.3);
+      colliders.push({ minX: cx - 7, maxX: cx + 7, minZ: cz - 6, maxZ: cz + 6.2, h: 9 });
+      roofs.push({ minX: cx - 7.4, maxX: cx + 7.4, minZ: cz - 6.4, maxZ: cz + 6.4, y: 10.45 });
+      minimapBuildings.push({ x: cx, z: cz, w: 14, d: 12, color: '#4ade80' });
+    }
+
+    // 人工島倉庫:工業風波紋板+捲門+集裝箱+叉車
+    function buildWarehouseExterior(cx, cz) {
+      const corr = new THREE.MeshStandardMaterial({ map: patternTexture('stripe', '#5b7a8c', '#3d5566'), roughness: 0.7, metalness: 0.35 });
+      corr.map.repeat.set(6, 2);
+      box(12, 9, 12, corr, cx, 5.3, cz);
+      const roofM = box(13, 0.6, 13, vMat(0x334155, 0.7, 0.4), cx, 10.05, cz);
+      box(12.4, 1.1, 12.4, vMat(0xf59e0b, 0.8), cx, 1.3, cz); // 黃色警戒帶基座
+      // 捲門(南面)+條紋
+      box(6.4, 5.2, 0.3, vMat(0x94a3b8, 0.45, 0.7), cx - 1.6, 3.4, cz + 6.12);
+      for (let i = 0; i < 6; i++) box(6.4, 0.14, 0.34, vMat(0x475569, 0.6, 0.5), cx - 1.6, 1.3 + i * 0.85, cz + 6.14).castShadow = false;
+      box(2.4, 3.4, 0.3, vMat(0x1e293b, 0.5, 0.4), cx + 3.9, 2.5, cz + 6.12);
+      const sign = makeNeonSign('📦 島上倉庫', '#f59e0b', 10);
+      sign.position.set(cx, 8.6, cz + 6.35); scene.add(sign);
+      // 集裝箱+木箱+油桶
+      const cont = box(5.2, 2.5, 2.4, vMat(0x0e7490, 0.65, 0.3), cx + 8.2, 2.05, cz + 7.6);
+      box(5.2, 2.5, 2.4, vMat(0xb45309, 0.65, 0.3), cx + 8.2, 4.55, cz + 7.6);
+      colliders.push({ minX: cx + 5.6, maxX: cx + 10.8, minZ: cz + 6.4, maxZ: cz + 8.8, h: 5.8 });
+      for (const [ox, oz, c] of [[-7.6, 5.2, 0x8a6b42], [-7.6, 3.4, 0xa07a4a], [-7.6, 4.3, 0x6b4a2f]])
+        box(1.7, 1.7, 1.7, vMat(c, 0.95), cx + ox, oz === 4.3 ? 3.35 : 1.65, cz + oz);
+      for (let i = 0; i < 3; i++) {
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.5, 14), vMat([0x2563eb, 0xdc2626, 0x16a34a][i], 0.6, 0.3));
+        barrel.position.set(cx + 5.2 + i * 1.35, 1.55, cz + 7.4); scene.add(barrel);
+      }
+      // 叉車造型
+      const fkX = cx - 4.6, fkZ = cz + 8.6, fkMat = vMat(0xf59e0b, 0.55, 0.3);
+      box(1.5, 1.1, 2.6, fkMat, fkX, 1.35, fkZ);
+      box(1.4, 1.5, 0.18, vMat(0x334155, 0.5, 0.6), fkX, 2.2, fkZ - 1.5);
+      box(0.16, 2.6, 0.16, vMat(0x334155, 0.5, 0.6), fkX - 0.6, 2.1, fkZ - 1.6);
+      box(0.16, 2.6, 0.16, vMat(0x334155, 0.5, 0.6), fkX + 0.6, 2.1, fkZ - 1.6);
+      box(0.22, 0.1, 1.6, vMat(0x94a3b8, 0.4, 0.7), fkX - 0.45, 0.95, fkZ - 2.4);
+      box(0.22, 0.1, 1.6, vMat(0x94a3b8, 0.4, 0.7), fkX + 0.45, 0.95, fkZ - 2.4);
+      box(1.5, 1.1, 1.4, vMat(0x8a6b42, 0.95), fkX, 1.55, fkZ - 2.5);
+      for (const [ox, oz] of [[-0.8, -0.9], [0.8, -0.9], [-0.8, 0.9], [0.8, 0.9]]) {
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 14), vMat(0x111827, 0.95));
+        wheel.rotation.z = Math.PI / 2; wheel.position.set(fkX + ox, 0.95, fkZ + oz); scene.add(wheel);
+      }
+      colliders.push({ minX: fkX - 1.0, maxX: fkX + 1.0, minZ: fkZ - 3.4, maxZ: fkZ + 1.4, h: 2.4 });
+      addInteriorNPC(cx + 3.9, cz + 8.2, 0xf59e0b, 0x334155, 0, false);
+      colliders.push({ minX: cx - 6, maxX: cx + 6, minZ: cz - 6, maxZ: cz + 6.2, h: 9 });
+      roofs.push({ minX: cx - 6.4, maxX: cx + 6.4, minZ: cz - 6.4, maxZ: cz + 6.4, y: 10.35 });
+      minimapBuildings.push({ x: cx, z: cz, w: 12, d: 12, color: '#f59e0b' });
+    }
+
+    // 人工島賭場:深紅金+霓虹招牌+紅毯保安+籌碼柱(島西北,驗資2億入場)
+    function buildCasinoExterior(cx, cz) {
+      const red = vMat(0x7f1d1d, 0.65), gold = vMat(0xf5c542, 0.3, 0.75), dark = vMat(0x1c0a0a, 0.6);
+      box(12, 11, 14, red, cx, 6.3, cz);
+      box(13.4, 1.0, 15.4, dark, cx, 12.2, cz);
+      box(10, 2.2, 11, vMat(0x991b1b, 0.65), cx, 13.7, cz);
+      box(12.6, 1.3, 14.6, gold, cx, 1.15, cz);
+      windowGrid(cx, cz, 10, 3, 4, cz + 7.08, 0xffd700);
+      neonStrip(12.5, 0xf5c542, cx, 10.9, cz + 7.25);
+      neonStrip(12.5, 0xff2e88, cx, 4.1, cz + 7.25);
+      const sign = makeNeonSign('🎰 賭場 CASINO', '#ffd700', 13);
+      sign.position.set(cx, 13.8, cz + 5.7); scene.add(sign);
+      const sign2 = makeNeonSign('霁哥賭場', '#f5c542', 8);
+      sign2.position.set(cx, 8.6, cz + 7.3); scene.add(sign2);
+      box(5, 4.2, 0.3, vMat(0x1c0a0a, 0.2, 0.5, 0x7f1d1d), cx, 2.9, cz + 7.1);
+      // 金柱+紅毯+排隊欄+保安
+      for (const ox of [-3.6, 3.6]) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.4, 5.6, 14), gold);
+        col.position.set(cx + ox, 3.6, cz + 8.6); scene.add(col);
+        colliders.push({ minX: cx + ox - 0.45, maxX: cx + ox + 0.45, minZ: cz + 8.15, maxZ: cz + 9.05, h: 5.6 });
+      }
+      box(9.5, 0.55, 3.6, dark, cx, 6.6, cz + 8.2);
+      box(4.2, 0.08, 7.5, vMat(0x991b1b, 1), cx, 0.88, cz + 10.6).castShadow = false;
+      ropeQueue(cx - 2.9, cz + 10.6, 6.5, Math.PI / 2);
+      ropeQueue(cx + 2.9, cz + 10.6, 6.5, Math.PI / 2);
+      addInteriorNPC(cx - 1.9, cz + 9.6, 0x111827, 0x111827, 0, false);
+      addInteriorNPC(cx + 1.9, cz + 9.6, 0x111827, 0x111827, 0, false);
+      // 籌碼柱裝飾(紅/藍/綠疊籌碼)
+      for (const ox of [-5.4, 5.4]) for (let i = 0; i < 5; i++) {
+        const chip = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.34, 20),
+          vMat([0xdc2626, 0x2563eb, 0x16a34a, 0xf5c542, 0xec4899][i], 0.5));
+        chip.position.set(cx + ox, 1.0 + i * 0.36, cz + 8.4); scene.add(chip);
+      }
+      addPlant(cx - 5.6, cz + 11.6, 1.2); addPlant(cx + 5.6, cz + 11.6, 1.2);
+      colliders.push({ minX: cx - 6, maxX: cx + 6, minZ: cz - 7, maxZ: cz + 7.2, h: 11 });
+      roofs.push({ minX: cx - 6.4, maxX: cx + 6.4, minZ: cz - 7.4, maxZ: cz + 7.4, y: 12.7 });
+      minimapBuildings.push({ x: cx, z: cz, w: 12, d: 14, color: '#dc2626' });
+    }
+
     // 可進入大樓:門口霓虹門+光圈,走進去傳送到室內空間(遠處獨立房間),室內門走出回門口
     function buildEnterableBuildings() {
       const defs = [
@@ -2437,7 +2760,13 @@
           floor: ['marble', '#f3ead2', '#b45309'], wall: 0xf7efdc, accent: 0xb45309, table: 0x6b4423, posters: [['主廚牛排', '乾式熟成'], ['英式下午茶', '海景座位']] },
         { name: '人工島酒店 · 度假大堂', door: { x: 272, z: 9.6 }, inside: { x: -340, z: 120 }, color: '#4ade80', sign: '度假酒店', kind: 'food', menu: 'island',
           floor: ['wave', '#0f5132', '#4ade80'], wall: 0xe6ffef, accent: 0x16a34a, table: 0x8a6b42, posters: [['冰椰子', '現開現喝'], ['海鮮拼盤', '今日現撈']] },
-        { name: '霁哥銀行 · BANK', door: { x: 81, z: -14.6 }, inside: { x: -340, z: 185 }, color: '#f5c542', sign: '銀行 BANK', kind: 'bank', big: true }
+        { name: '霁哥銀行 · BANK', door: { x: 81, z: -14.6 }, inside: { x: -340, z: 185 }, color: '#f5c542', sign: '銀行 BANK', kind: 'bank', big: true },
+        { name: '霁哥夜總會 · CLUB', door: { x: -27, z: 90.6 }, inside: { x: -340, z: 250 }, color: '#ff2e88', sign: '夜總會', kind: 'club', big: true },
+        { name: '霁哥大酒店 · HOTEL', door: { x: 27, z: -70.4 }, inside: { x: -340, z: 315 }, color: '#f5c542', sign: '霁哥大酒店', kind: 'hotel', big: true },
+        { name: '信義財經中心 · FINANCE', door: { x: 73, z: -66.4 }, inside: { x: -340, z: 380 }, color: '#38bdf8', sign: '信義財經中心', kind: 'finance', big: true },
+        { name: '海島別墅 · VILLA', door: { x: 272, z: 58.6 }, inside: { x: -340, z: 445 }, color: '#4ade80', sign: '海島別墅', kind: 'villa', big: true },
+        { name: '島上倉庫 · WAREHOUSE', door: { x: 292, z: 60.6 }, inside: { x: -340, z: 510 }, color: '#f59e0b', sign: '島上倉庫', kind: 'warehouse', big: true },
+        { name: '霁哥賭場 · CASINO', door: { x: 257, z: 9.6 }, inside: { x: -340, z: 575 }, color: '#ffd700', sign: '賭場 CASINO', kind: 'casino', big: true }
       ];
       const doorMat = new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.35, metalness: 0.4 });
       const frameMat = new THREE.MeshStandardMaterial({ color: 0xf5c542, roughness: 0.4, metalness: 0.5 });
@@ -2445,13 +2774,24 @@
         // 門口:深色門洞+金框+霓虹招牌+地面光圈
         const dz = def.door.z;
         if (def.kind !== 'bank') {
-          box(2.6, 3.6, 0.35, doorMat, def.door.x, 1.8, dz - 0.55);
-          box(3.0, 0.28, 0.4, frameMat, def.door.x, 3.72, dz - 0.5);
-          box(0.28, 3.6, 0.4, frameMat, def.door.x - 1.42, 1.8, dz - 0.5);
-          box(0.28, 3.6, 0.4, frameMat, def.door.x + 1.42, 1.8, dz - 0.5);
+          def.doorDecor = [
+            box(2.6, 3.6, 0.35, doorMat, def.door.x, 1.8, dz - 0.55),
+            box(3.0, 0.28, 0.4, frameMat, def.door.x, 3.72, dz - 0.5),
+            box(0.28, 3.6, 0.4, frameMat, def.door.x - 1.42, 1.8, dz - 0.5),
+            box(0.28, 3.6, 0.4, frameMat, def.door.x + 1.42, 1.8, dz - 0.5)
+          ];
+          if (def.kind !== 'food') {
+            if (!venueGroups[def.kind]) venueGroups[def.kind] = new THREE.Group(), scene.add(venueGroups[def.kind]);
+            def.doorDecor.forEach(m => venueGroups[def.kind].add(m));
+          }
           const sign = makeNeonSign(def.sign + ' ▶可進入', def.color, 8);
           sign.position.set(def.door.x, 5.1, dz - 0.35);
           scene.add(sign);
+          def.doorSign = sign;
+          if (def.kind !== 'food') { // 新建築門口裝飾歸入門控組
+            if (!venueGroups[def.kind]) venueGroups[def.kind] = new THREE.Group(), scene.add(venueGroups[def.kind]);
+            venueGroups[def.kind].add(sign);
+          }
         }
         const ring = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.55, 28),
           new THREE.MeshBasicMaterial({ color: 0xf5c542, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
@@ -2459,7 +2799,18 @@
         ring.position.set(def.door.x, terrainHeightAt(def.door.x, dz) + 0.07, dz + 0.7);
         scene.add(ring);
         def.doorRing = ring;
-        if (def.kind === 'bank') buildBankInterior(def); else buildFoodInterior(def);
+        if (def.kind !== 'food') {
+          if (!venueGroups[def.kind]) venueGroups[def.kind] = new THREE.Group(), scene.add(venueGroups[def.kind]);
+          venueGroups[def.kind].add(ring);
+        }
+        if (def.kind === 'bank') buildBankInterior(def);
+        else if (def.kind === 'club') buildClubInterior(def);
+        else if (def.kind === 'hotel') buildHotelInterior(def);
+        else if (def.kind === 'finance') buildFinanceInterior(def);
+        else if (def.kind === 'villa') buildVillaInterior(def);
+        else if (def.kind === 'warehouse') buildWarehouseInterior(def);
+        else if (def.kind === 'casino') buildCasinoInterior(def);
+        else buildFoodInterior(def);
         enterables.push(def);
       }
     }
@@ -2514,10 +2865,11 @@
       const inSign = makeNeonSign(def.sign, def.color, 9);
       inSign.position.set(ix, 3.35, iz - 6.72); scene.add(inSign);
       const board = posterMesh(['— 菜單 MENU —'].concat(menu.items.map(it => it.icon + ' ' + it.name + ' $' + it.price)), '#14213d', '#ffd166', 6.4, 2.0);
-      board.position.set(ix, 1.95, iz - 6.74); scene.add(board);
-      def.posters.forEach((lines, i) => {
+      board.position.set(ix, 1.95, iz - 6.74); scene.add(board); def.menuBoard = board;
+      def.posterMeshes = def.posters.map((lines, i) => {
         const poster = posterMesh(lines, i ? '#fff7e6' : '#ffe4ec', i ? '#b45309' : '#be185d', 2.5, 1.7);
         poster.position.set(ix + (i ? 7.4 : -7.4), 2.3, iz - 6.74); scene.add(poster);
+        return poster;
       });
       // 店員 NPC 站櫃檯後(面朝玩家)
       addInteriorNPC(ix - 1.2, iz - 5.9, def.accent, 0x22262e, 0, false);
@@ -2557,9 +2909,9 @@
         scene.add(bulb);
       }
       const light = new THREE.PointLight(0xffe2b0, 1.05, 34);
-      light.position.set(ix, 3.6, iz); scene.add(light);
+      light.position.set(ix, 3.6, iz); scene.add(light); (def.lights = def.lights || []).push(light);
       const light2 = new THREE.PointLight(new THREE.Color(def.color), 0.5, 22);
-      light2.position.set(ix, 2.8, iz - 4.5); scene.add(light2);
+      light2.position.set(ix, 2.8, iz - 4.5); scene.add(light2); (def.lights = def.lights || []).push(light2);
     }
     function buildBankInterior(def) {
       const ix = def.inside.x, iz = def.inside.z, W = 26, D = 19, H = 6;
@@ -2665,15 +3017,439 @@
         rod.position.set(ix, 5.5, iz + oz); scene.add(rod);
       }
       const light = new THREE.PointLight(0xfff1cf, 1.25, 46);
-      light.position.set(ix, 5.2, iz); scene.add(light);
+      light.position.set(ix, 5.2, iz); scene.add(light); (def.lights = def.lights || []).push(light); (def.lights = def.lights || []).push(light);
       const light2 = new THREE.PointLight(0xffd700, 0.55, 26);
-      light2.position.set(ix, 3.4, iz - 6); scene.add(light2);
+      light2.position.set(ix, 3.4, iz - 6); scene.add(light2); (def.lights = def.lights || []).push(light2);
       // 銀行職員 NPC(櫃檯後兩位)+排隊顧客+沙發顧客
       addInteriorNPC(ix - 3.75, iz - 7.6, 0x1e3a5f, 0x111827, 0, false);
       addInteriorNPC(ix + 3.75, iz - 7.6, 0x7c2d12, 0x111827, 0, false);
       addInteriorNPC(ix - 1.4, iz - 3.9, 0x38bdf8, 0x334155, Math.PI, false);
       addInteriorNPC(ix + 1.6, iz - 1.0, 0xf472b6, 0x22262e, Math.PI, false);
       addInteriorNPC(ix - 10.5, iz + 5.4, 0xfacc15, 0x3d4a3a, 0, true);
+    }
+
+
+    // ===== 第三批室內精裝 =====
+    function sofaSet(x, z, color, ry) {
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry || 0; scene.add(g);
+      const m = vMat(color, 0.9);
+      box(3.4, 0.75, 1.35, m, 0, 0.55, 0, g);
+      box(3.4, 1.0, 0.35, m, 0, 1.1, -0.55, g);
+      box(0.4, 0.95, 1.35, m, -1.65, 0.85, 0, g);
+      box(0.4, 0.95, 1.35, m, 1.65, 0.85, 0, g);
+      return g;
+    }
+    function chandelier(x, z, y, color) {
+      const gold = vMat(0xf5c542, 0.3, 0.75);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.1, 10, 36), gold);
+      ring.rotation.x = Math.PI / 2; ring.position.set(x, y, z); scene.add(ring);
+      for (let i = 0; i < 10; i++) {
+        const a = i / 10 * Math.PI * 2;
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), new THREE.MeshBasicMaterial({ color: color || 0xffe9a8 }));
+        bulb.position.set(x + Math.cos(a) * 1.6, y - 0.18, z + Math.sin(a) * 1.6); scene.add(bulb);
+        const drop = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42, 8), vMat(0xbfe9ff, 0.2, 0.4));
+        drop.rotation.x = Math.PI; drop.position.set(x + Math.cos(a) * 1.6, y - 0.5, z + Math.sin(a) * 1.6); scene.add(drop);
+      }
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 8), gold);
+      rod.position.set(x, y + 0.6, z); scene.add(rod);
+    }
+
+    function buildClubInterior(def) {
+      const ix = def.inside.x, iz = def.inside.z, W = 26, D = 19, H = 6;
+      roomShell(def, W, D, H, patternTexture('checker', '#1a0b2e', '#4a1042'), 0x241038);
+      const pink = vMat(0xec4899, 0.5), dark = vMat(0x12061f, 0.7);
+      // 舞池:5x4 彩色閃爍地磚
+      const tileColors = [0xff2e88, 0x22d3ee, 0xa855f7, 0xf5c542, 0x4ade80];
+      for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) {
+        const m = new THREE.MeshBasicMaterial({ color: tileColors[(i + j) % 5] });
+        const tile = box(1.9, 0.09, 1.9, m, ix - 4 + i * 2, 0.06, iz - 1.5 + j * 2);
+        tile.castShadow = false;
+        venueAnim.tiles.push({ mat: m, phase: (i * 4 + j) * 0.7, base: new THREE.Color(tileColors[(i + j) % 5]) });
+      }
+      // DJ台(北)+DJ+音箱牆+招牌
+      box(7, 1.1, 2.2, dark, ix, 0.55, iz - 7.6);
+      box(7.4, 0.18, 2.5, pink, ix, 1.18, iz - 7.6);
+      for (const ox of [-2.2, 2.2]) {
+        const deck = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.12, 24), vMat(0x111827, 0.4, 0.5));
+        deck.position.set(ix + ox, 1.34, iz - 7.6); scene.add(deck);
+      }
+      for (const ox of [-6.4, 6.4]) for (let r2 = 0; r2 < 3; r2++) {
+        box(1.9, 1.5, 1.4, vMat(0x1f2430, 0.7), ix + ox, 0.8 + r2 * 1.55, iz - 8.1);
+        const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.62, 0.18, 18), vMat(0x374151, 0.8));
+        cone.rotation.x = Math.PI / 2; cone.position.set(ix + ox, 0.8 + r2 * 1.55, iz - 7.35); scene.add(cone);
+      }
+      colliders.push({ minX: ix - 3.7, maxX: ix + 3.7, minZ: iz - 8.8, maxZ: iz - 6.4, h: 1.3 });
+      const sign = makeNeonSign('🍸 霁哥夜總會', '#ff2e88', 12);
+      sign.position.set(ix, 5.0, iz - 9.18); scene.add(sign);
+      addInteriorNPC(ix, iz - 8.7, 0xf5c542, 0x111827, 0, false); // DJ 阿強
+      interiorSpots.push({ kind: 'club-dance', def, x: ix, z: iz + 0.5, label: '🪩 上舞池蹦迪（跟節奏跳舞賺小費）' });
+      // 跳舞客人 x6
+      const danceColors = [0xec4899, 0x38bdf8, 0xfacc15, 0x4ade80, 0xa855f7, 0xfb923c];
+      [[-3.4, -0.6], [-1.2, 1.6], [1.4, -0.8], [3.6, 1.4], [-2.4, 3.4], [2.6, 3.6]].forEach(([ox, oz], i) => {
+        const res = addInteriorNPC(ix + ox, iz + oz, danceColors[i], 0x22262e, Math.random() * 6.28, false);
+        venueAnim.dancers.push({ group: res.group, baseY: 0, phase: i * 1.1, armL: res.armL, armR: res.armR });
+      });
+      // 吧台(西)+酒架彩瓶+調酒師
+      box(1.4, 1.2, 9, vMat(0x3b1a63, 0.55), ix - 10.8, 0.6, iz - 1);
+      box(1.7, 0.15, 9.4, vMat(0xf5c542, 0.35, 0.6), ix - 10.8, 1.27, iz - 1);
+      for (let r2 = 0; r2 < 3; r2++) {
+        box(0.5, 0.12, 8.6, dark, ix - 12.5, 1.7 + r2 * 0.95, iz - 1);
+        for (let k = 0; k < 9; k++)
+          box(0.3, 0.72, 0.3, vMat(tileColors[(r2 + k) % 5], 0.25, 0.2, tileColors[(r2 + k) % 5]), ix - 12.5, 2.12 + r2 * 0.95, iz - 4.6 + k * 0.92);
+      }
+      for (let i = 0; i < 4; i++) {
+        const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.18, 16), pink);
+        stool.position.set(ix - 9.3, 0.95, iz - 4 + i * 2.1); scene.add(stool);
+        box(0.14, 0.9, 0.14, vMat(0x94a3b8, 0.4, 0.7), ix - 9.3, 0.45, iz - 4 + i * 2.1);
+      }
+      colliders.push({ minX: ix - 11.6, maxX: ix - 10.0, minZ: iz - 5.6, maxZ: iz + 3.6, h: 1.35 });
+      addInteriorNPC(ix - 11.9, iz - 1, 0xf8fafc, 0x111827, Math.PI / 2, false); // 調酒師
+      interiorSpots.push({ kind: 'club-bar', def, x: ix - 8.6, z: iz - 1, label: '🍸 向調酒師小美點酒' });
+      // 卡座(東)+桌上酒杯
+      for (const oz of [-4.5, 0, 4.5]) {
+        sofaSet(ix + 10.6, iz + oz, 0x701a75, -Math.PI / 2);
+        box(1.5, 0.75, 2.6, dark, ix + 8.7, 0.42, iz + oz);
+        for (let k = 0; k < 3; k++)
+          box(0.22, 0.5, 0.22, vMat(tileColors[k % 5], 0.25, 0.2, tileColors[k % 5]), ix + 8.7, 1.05, iz + oz - 0.8 + k * 0.8);
+        colliders.push({ minX: ix + 7.9, maxX: ix + 11.6, minZ: iz + oz - 1.8, maxZ: iz + oz + 1.8, h: 1.1 });
+      }
+      addInteriorNPC(ix + 10.6, iz, 0xf472b6, 0x22262e, -Math.PI / 2, true);
+      addInteriorNPC(ix + 10.6, iz + 4.5, 0x38bdf8, 0x334155, -Math.PI / 2, true);
+      // 旋轉燈球+激光錐
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.85, 18, 14),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.15, metalness: 0.95, emissive: 0x701a75, emissiveIntensity: 0.5 }));
+      ball.position.set(ix, 4.9, iz + 0.5); scene.add(ball);
+      venueAnim.ball = ball;
+      box(0.08, 1.1, 0.08, dark, ix, 5.7, iz + 0.5);
+      for (const [ox, oz, c] of [[-9, -7, 0xff2e88], [9, -7, 0x22d3ee], [-9, 6, 0xa855f7], [9, 6, 0xf5c542]]) {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(2.6, 9, 18, 1, true),
+          new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false }));
+        cone.position.set(ix + ox * 0.55, 3.4, iz + oz * 0.55);
+        cone.rotation.z = ox > 0 ? 0.5 : -0.5; cone.rotation.x = oz > 0 ? -0.4 : 0.4;
+        scene.add(cone); venueAnim.lasers.push(cone);
+        box(0.55, 0.55, 0.55, dark, ix + ox, 5.6, iz + oz);
+      }
+      const poster = posterMesh(['今晚 DJ 阿強', '蹦迪賺小費'], '#2a1245', '#ff9de2', 3.6, 2.3);
+      poster.position.set(ix - 12.68, 3.4, iz + 5.5); poster.rotation.y = Math.PI / 2; scene.add(poster);
+      const light = new THREE.PointLight(0xff2e88, 1.15, 42);
+      light.position.set(ix, 5.0, iz + 0.5); scene.add(light); (def.lights = def.lights || []).push(light);
+      venueAnim.clubLight = light;
+      const light2 = new THREE.PointLight(0x22d3ee, 0.7, 30);
+      light2.position.set(ix - 8, 3.6, iz - 4); scene.add(light2); (def.lights = def.lights || []).push(light2);
+    }
+
+    function buildHotelInterior(def) {
+      const ix = def.inside.x, iz = def.inside.z, W = 24, D = 18, H = 6;
+      roomShell(def, W, D, H, patternTexture('marble', '#f7f2e2', '#b45309'), 0xf7efdc);
+      const gold = vMat(0xf5c542, 0.3, 0.75), brown = vMat(0x6b4423, 0.65), cream = vMat(0xf3ead2, 0.8);
+      box(5, 0.06, D - 3, vMat(0x991b1b, 1), ix, 0.04, iz + 0.5).castShadow = false;
+      // 前台(北)+鑰匙牆+接待
+      box(11, 1.25, 1.4, brown, ix - 2, 0.63, iz - 6.4);
+      box(11.6, 0.16, 1.8, cream, ix - 2, 1.33, iz - 6.4);
+      box(11.6, 0.14, 0.1, gold, ix - 2, 1.08, iz - 5.68);
+      for (let r2 = 0; r2 < 3; r2++) for (let k = 0; k < 8; k++)
+        box(0.55, 0.4, 0.1, vMat([0xf5c542, 0x94a3b8, 0xb45309][(r2 + k) % 3], 0.4, 0.6), ix - 6.2 + k * 1.2, 2.6 + r2 * 0.75, iz - 8.72);
+      colliders.push({ minX: ix - 7.8, maxX: ix + 3.8, minZ: iz - 7.2, maxZ: iz - 5.6, h: 1.4 });
+      const sign = makeNeonSign('🏨 霁哥大酒店', '#f5c542', 11);
+      sign.position.set(ix - 2, 5.1, iz - 8.72); scene.add(sign);
+      addInteriorNPC(ix - 4.4, iz - 7.7, 0x7c2d12, 0x111827, 0, false);
+      addInteriorNPC(ix + 0.4, iz - 7.7, 0x1e3a5f, 0x111827, 0, false);
+      interiorSpots.push({ kind: 'hotel-desk', def, x: ix - 2, z: iz - 4.2, label: '🛎️ 到前台開房（睡到明早回滿血）' });
+      // 電梯(東牆兩部)+樓層燈
+      for (const oz of [-4.5, -0.5]) {
+        box(0.35, 3.6, 2.6, gold, ix + 11.7, 1.8, iz + oz);
+        box(0.4, 3.3, 0.14, vMat(0x334155, 0.4, 0.6), ix + 11.68, 1.65, iz + oz);
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
+        lamp.position.set(ix + 11.6, 3.95, iz + oz); scene.add(lamp);
+      }
+      const liftSign = makeNeonSign('電梯 LIFT', '#f5c542', 4.6);
+      liftSign.position.set(ix + 11.72, 4.8, iz - 2.5); liftSign.rotation.y = -Math.PI / 2; scene.add(liftSign);
+      interiorSpots.push({ kind: 'talk', def, x: ix + 9.6, z: iz - 2.5, label: '🛗 電梯（住客專用）',
+        title: '🛗 酒店電梯', line: '門童阿福：「先生，開房請到前台，房卡一刷電梯直達客房。睡一覺，明早精神滿滿！」' });
+      // 沙發區+茶几+行李車+綠植+吊燈
+      sofaSet(ix - 8.6, iz + 2.5, 0x7c2d12, Math.PI / 2);
+      sofaSet(ix + 8.6, iz + 4.5, 0x155e75, -Math.PI / 2);
+      box(2.6, 0.55, 1.4, brown, ix - 6.2, 0.32, iz + 2.5);
+      box(0.5, 0.7, 0.5, vMat(0xec4899, 0.7), ix - 6.2, 0.95, iz + 2.5);
+      colliders.push({ minX: ix - 10.4, maxX: ix - 7.2, minZ: iz + 0.6, maxZ: iz + 4.4, h: 1.1 });
+      colliders.push({ minX: ix + 7.2, maxX: ix + 10.4, minZ: iz + 2.6, maxZ: iz + 6.4, h: 1.1 });
+      addInteriorNPC(ix - 8.6, iz + 2.5, 0xfacc15, 0x3d4a3a, Math.PI / 2, true);
+      addInteriorNPC(ix + 5.4, iz - 3.4, 0xf472b6, 0x22262e, Math.PI, false);
+      const cartX = ix + 6.4, cartZ = iz + 7.2;
+      box(1.7, 0.18, 1.0, gold, cartX, 0.55, cartZ);
+      for (const [ox, oz] of [[-0.75, -0.4], [0.75, -0.4], [-0.75, 0.4], [0.75, 0.4]])
+        box(0.1, 2.0, 0.1, gold, cartX + ox, 1.5, cartZ + oz);
+      box(1.7, 0.12, 1.0, gold, cartX, 2.55, cartZ);
+      box(1.2, 0.8, 0.75, vMat(0x2563eb, 0.7), cartX, 1.05, cartZ);
+      const poster = posterMesh(['標準間 $2,000', '豪華套房 $8,000'], '#14213d', '#ffd166', 4.2, 2.4);
+      poster.position.set(ix - 11.72, 3.2, iz - 3); poster.rotation.y = Math.PI / 2; scene.add(poster);
+      addPlant(ix - 10.8, iz + 7.6, 1.5); addPlant(ix + 10.8, iz + 7.6, 1.5); addPlant(ix - 10.8, iz - 7.6, 1.3);
+      chandelier(ix, iz + 0.5, 4.9); chandelier(ix - 6, iz - 4, 4.9);
+      const light = new THREE.PointLight(0xfff1cf, 1.25, 44);
+      light.position.set(ix, 5.2, iz); scene.add(light); (def.lights = def.lights || []).push(light);
+    }
+
+    function buildFinanceInterior(def) {
+      const ix = def.inside.x, iz = def.inside.z, W = 24, D = 18, H = 6;
+      roomShell(def, W, D, H, patternTexture('diamond', '#dbe7f3', '#155e8a'), 0xe8f1f8);
+      const steel = vMat(0x94a3b8, 0.35, 0.8), navy = vMat(0x1e3a5f, 0.6), glass = vMat(0xbfe9ff, 0.15, 0.4);
+      glass.transparent = true; glass.opacity = 0.32;
+      box(4.6, 0.06, D - 3, vMat(0x1e3a5f, 1), ix, 0.04, iz + 0.5).castShadow = false;
+      // 前台+保安+接待
+      box(9, 1.25, 1.4, navy, ix - 3, 0.63, iz - 5.2);
+      box(9.6, 0.16, 1.8, steel, ix - 3, 1.33, iz - 5.2);
+      colliders.push({ minX: ix - 7.8, maxX: ix + 1.8, minZ: iz - 6.0, maxZ: iz - 4.4, h: 1.4 });
+      const sign = makeNeonSign('信義財經中心', '#38bdf8', 11);
+      sign.position.set(ix, 5.1, iz - 8.72); scene.add(sign);
+      addInteriorNPC(ix - 5.4, iz - 6.6, 0x0284c7, 0x111827, 0, false);
+      addInteriorNPC(ix - 0.6, iz - 6.6, 0x111827, 0x111827, 0, false);
+      interiorSpots.push({ kind: 'talk', def, x: ix - 3, z: iz - 3.2, label: '💼 向前台小陳打聽',
+        title: '💼 財經中心前台', line: '小陳：「這裡是信義財經中心，龍城最氣派的寫字樓。東邊電梯可以直達樓頂，風景一流，還能跳傘下去！」' });
+      // 股票行情牆(西牆)
+      const ticker = posterMesh(['龍城指數 ▲ 8,888', '霁哥集團 ▲ 527.88', '黑龍會 ▼ 停牌'], '#052e16', '#4ade80', 6.4, 3.0);
+      ticker.position.set(ix - 11.72, 3.4, iz - 1); ticker.rotation.y = Math.PI / 2; scene.add(ticker);
+      // 辦公區(西北):辦公桌+電腦+椅子+職員,玻璃隔間
+      box(0.12, 3.2, 9, glass, ix - 2.2, 1.6, iz - 4.2).castShadow = false;
+      for (const [ox, oz] of [[-8.6, -7.2], [-5.4, -7.2], [-8.6, -4.2], [-5.4, -4.2]]) {
+        box(2.5, 0.14, 1.3, vMat(0xf8fafc, 0.6), ix + ox, 0.95, iz + oz);
+        box(0.14, 0.9, 1.1, steel, ix + ox - 1.1, 0.48, iz + oz);
+        box(0.14, 0.9, 1.1, steel, ix + ox + 1.1, 0.48, iz + oz);
+        box(0.95, 0.62, 0.08, vMat(0x111827, 0.4), ix + ox, 1.45, iz + oz - 0.35);
+        box(0.85, 0.5, 0.05, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), ix + ox, 1.45, iz + oz - 0.3).castShadow = false;
+        box(0.85, 0.1, 0.45, vMat(0x334155, 0.7), ix + ox, 1.06, iz + oz + 0.25);
+        box(0.65, 0.1, 0.65, navy, ix + ox, 0.6, iz + oz + 1.15);
+        colliders.push({ minX: ix + ox - 1.3, maxX: ix + ox + 1.3, minZ: iz + oz - 0.75, maxZ: iz + oz + 0.75, h: 1.05 });
+      }
+      addInteriorNPC(ix - 8.6, iz - 6.0, 0xf8fafc, 0x334155, Math.PI, true);
+      addInteriorNPC(ix - 5.4, iz - 3.0, 0xf472b6, 0x22262e, Math.PI, true);
+      addInteriorNPC(ix - 8.6, iz - 3.0, 0x38bdf8, 0x111827, Math.PI, true);
+      // 電梯(東牆兩部金門)+樓頂直達
+      for (const oz of [-3.5, 0.5]) {
+        box(0.35, 3.8, 2.8, vMat(0xf5c542, 0.3, 0.75), ix + 11.7, 1.9, iz + oz);
+        box(0.4, 3.5, 0.14, vMat(0x334155, 0.4, 0.6), ix + 11.68, 1.75, iz + oz);
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        lamp.position.set(ix + 11.6, 4.15, iz + oz); scene.add(lamp);
+      }
+      const liftSign = makeNeonSign('🛗 樓頂直達', '#38bdf8', 5.2);
+      liftSign.position.set(ix + 11.72, 5.0, iz - 1.5); liftSign.rotation.y = -Math.PI / 2; scene.add(liftSign);
+      interiorSpots.push({ kind: 'finance-elevator', def, x: ix + 9.4, z: iz - 1.5, label: '🛗 乘電梯上樓頂（可跳傘）' });
+      // 等候區+綠植+吊燈
+      sofaSet(ix + 7.6, iz + 5.6, 0x1e3a5f, -Math.PI / 2);
+      sofaSet(ix - 8.6, iz + 4.6, 0x475569, Math.PI / 2);
+      colliders.push({ minX: ix + 5.8, maxX: ix + 9.4, minZ: iz + 3.8, maxZ: iz + 7.4, h: 1.1 });
+      colliders.push({ minX: ix - 10.4, maxX: ix - 7.2, minZ: iz + 2.8, maxZ: iz + 6.4, h: 1.1 });
+      addInteriorNPC(ix + 7.6, iz + 5.6, 0xfacc15, 0x334155, -Math.PI / 2, true);
+      addPlant(ix - 10.8, iz + 7.6, 1.5); addPlant(ix + 10.8, iz + 7.6, 1.5); addPlant(ix + 10.8, iz - 7.6, 1.3);
+      chandelier(ix + 3, iz + 1, 4.9, 0xbfe9ff);
+      const light = new THREE.PointLight(0xe8f4ff, 1.25, 44);
+      light.position.set(ix, 5.2, iz); scene.add(light); (def.lights = def.lights || []).push(light);
+    }
+
+    function buildVillaInterior(def) {
+      const ix = def.inside.x, iz = def.inside.z, W = 22, D = 16, H = 5;
+      roomShell(def, W, D, H, patternTexture('wave', '#e6ffef', '#2dd4bf'), 0xf0fdf4);
+      const wood = vMat(0x8a6b42, 0.85), white = vMat(0xf8fafc, 0.8);
+      // 海景落地窗(北牆大海報)+招牌
+      const sea = posterMesh(['🌊 龍城海峽', '☀️ 海景第一排'], '#0e7490', '#e0f7ff', 9, 3.2);
+      sea.position.set(ix - 3, 2.9, iz - 7.72); scene.add(sea);
+      const sign = makeNeonSign('🏝️ 海島別墅', '#4ade80', 8);
+      sign.position.set(ix + 6.4, 4.3, iz - 7.72); scene.add(sign);
+      // 客廳:沙發+茶几+電視+地毯
+      box(7.5, 0.06, 5.5, vMat(0x99f6e4, 1), ix - 4.5, 0.04, iz - 2.5).castShadow = false;
+      sofaSet(ix - 4.5, iz - 0.6, 0x0f766e, Math.PI);
+      box(2.8, 0.55, 1.5, wood, ix - 4.5, 0.32, iz - 3.0);
+      box(4.6, 2.6, 0.22, vMat(0x111827, 0.4), ix - 4.5, 1.9, iz - 6.9);
+      box(4.2, 2.25, 0.1, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), ix - 4.5, 1.9, iz - 6.76).castShadow = false;
+      colliders.push({ minX: ix - 6.4, maxX: ix - 2.6, minZ: iz - 1.5, maxZ: iz + 0.3, h: 1.1 });
+      addInteriorNPC(ix - 5.6, iz - 0.6, 0xf472b6, 0xf8fafc, Math.PI, true);
+      // 廚房(西):櫥櫃+冰箱+吧台椅
+      box(1.3, 1.1, 7, white, ix - 10.1, 0.55, iz + 3.4);
+      box(1.5, 0.14, 7.3, wood, ix - 10.1, 1.16, iz + 3.4);
+      box(1.5, 2.6, 1.5, vMat(0xcbd5e1, 0.35, 0.6), ix - 10.0, 1.3, iz - 1.2);
+      for (let k = 0; k < 3; k++) box(0.5, 0.6, 0.5, vMat([0xef4444, 0xf59e0b, 0x22c55e][k], 0.7), ix - 10.1, 1.55, iz + 1.6 + k * 1.7);
+      colliders.push({ minX: ix - 10.9, maxX: ix - 9.3, minZ: iz - 0.2, maxZ: iz + 7.0, h: 1.25 });
+      addInteriorNPC(ix - 8.6, iz + 3.4, 0xfacc15, 0x3d4a3a, -Math.PI / 2, false); // 管家
+      interiorSpots.push({ kind: 'talk', def, x: ix - 7.4, z: iz + 3.4, label: '🏝️ 和管家阿珍聊天',
+        title: '🏝️ 管家阿珍', line: '阿珍：「別墅隨便住，泳池在外面，臥室在東邊。睡一覺回滿血，醒來又是海島好天氣！」' });
+      // 臥室(東):大床+床頭櫃+檯燈+衣櫃
+      box(3.6, 0.75, 4.8, white, ix + 7.6, 0.42, iz - 3.6);
+      box(3.7, 0.35, 3.2, vMat(0x2dd4bf, 0.95), ix + 7.6, 0.92, iz - 2.9);
+      box(3.7, 1.5, 0.3, wood, ix + 7.6, 1.0, iz - 6.05);
+      box(1.25, 0.32, 0.85, white, ix + 6.7, 1.05, iz - 5.3);
+      box(1.25, 0.32, 0.85, white, ix + 8.5, 1.05, iz - 5.3);
+      colliders.push({ minX: ix + 5.7, maxX: ix + 9.5, minZ: iz - 6.1, maxZ: iz - 1.1, h: 1.0 });
+      for (const ox of [5.2, 10.0]) {
+        box(0.95, 0.85, 0.95, wood, ix + ox, 0.43, iz - 5.6);
+        const lamp = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.6, 14), new THREE.MeshBasicMaterial({ color: 0xffe9a8 }));
+        lamp.position.set(ix + ox, 1.45, iz - 5.6); scene.add(lamp);
+      }
+      box(4.4, 3.1, 0.9, wood, ix + 7.6, 1.55, iz + 0.6);
+      interiorSpots.push({ kind: 'villa-sleep', def, x: ix + 4.6, z: iz - 3.6, label: '🛏️ 在別墅休息（回血+推進時間）' });
+      // 餐桌+椅子+水果盤
+      const table = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.16, 22), wood);
+      table.position.set(ix + 2.5, 1.0, iz + 4.2); scene.add(table);
+      box(0.25, 0.95, 0.25, wood, ix + 2.5, 0.48, iz + 4.2);
+      const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 12), vMat(0xf59e0b, 0.7));
+      fruit.scale.y = 0.6; fruit.position.set(ix + 2.5, 1.22, iz + 4.2); scene.add(fruit);
+      for (const [ox, oz] of [[-1.9, 0], [1.9, 0], [0, 1.9]]) box(0.65, 0.1, 0.65, wood, ix + 2.5 + ox, 0.58, iz + 4.2 + oz);
+      colliders.push({ minX: ix + 0.9, maxX: ix + 4.1, minZ: iz + 2.6, maxZ: iz + 5.8, h: 1.05 });
+      addInteriorNPC(ix + 0.6, iz + 4.2, 0x38bdf8, 0x334155, Math.PI / 2, true);
+      addPlant(ix - 10.2, iz + 7.2, 1.4); addPlant(ix + 10.2, iz + 7.2, 1.4); addPlant(ix + 10.2, iz - 7.2, 1.2);
+      chandelier(ix - 2, iz + 1, 4.2, 0xd1fae5);
+      const light = new THREE.PointLight(0xeafff2, 1.2, 40);
+      light.position.set(ix, 4.4, iz); scene.add(light); (def.lights = def.lights || []).push(light);
+    }
+
+    function buildWarehouseInterior(def) {
+      const ix = def.inside.x, iz = def.inside.z, W = 22, D = 16, H = 6;
+      roomShell(def, W, D, H, patternTexture('stripe', '#3f4750', '#f59e0b'), 0x9aa5b1);
+      const steel = vMat(0x64748b, 0.5, 0.6), wood = vMat(0x8a6b42, 0.95);
+      const crateColors = [0x8a6b42, 0xa07a4a, 0x0e7490, 0xb45309, 0x4d7c0f, 0x9f1239];
+      // 貨架兩排(西/北):鋼架+彩色貨箱
+      function shelfRow(sx, sz, ry) {
+        const g = new THREE.Group(); g.position.set(sx, 0, sz); g.rotation.y = ry; scene.add(g);
+        for (const ox of [-3.6, 0, 3.6]) box(0.22, 4.2, 0.22, steel, ox, 2.1, 0, g);
+        for (let r2 = 0; r2 < 3; r2++) {
+          box(7.8, 0.16, 1.5, steel, 0, 0.7 + r2 * 1.5, 0, g);
+          for (let k = 0; k < 5; k++)
+            box(1.25, 1.05, 1.2, vMat(crateColors[(r2 * 5 + k) % 6], 0.9), -3.1 + k * 1.55, 1.32 + r2 * 1.5, 0, g);
+        }
+      }
+      shelfRow(ix - 6.5, iz - 6.9, 0);
+      shelfRow(ix + 3.5, iz - 6.9, 0);
+      shelfRow(ix - 10.2, iz + 0.5, Math.PI / 2);
+      colliders.push({ minX: ix - 10.6, maxX: ix + 7.6, minZ: iz - 7.8, maxZ: iz - 6.0, h: 4.2 });
+      colliders.push({ minX: ix - 11.0, maxX: ix - 9.4, minZ: iz - 3.6, maxZ: iz + 4.6, h: 4.2 });
+      const sign = makeNeonSign('📦 島上倉庫', '#f59e0b', 10);
+      sign.position.set(ix, 5.2, iz - 7.72); scene.add(sign);
+      // 集裝箱堆(東)+油桶+托盤貨
+      box(5.4, 2.5, 2.5, vMat(0x0e7490, 0.65, 0.3), ix + 8.0, 1.25, iz - 3.4);
+      box(5.4, 2.5, 2.5, vMat(0xb45309, 0.65, 0.3), ix + 8.0, 3.75, iz - 3.4);
+      box(5.4, 2.5, 2.5, vMat(0x4d7c0f, 0.65, 0.3), ix + 8.0, 1.25, iz + 0.2);
+      colliders.push({ minX: ix + 5.2, maxX: ix + 10.8, minZ: iz - 4.8, maxZ: iz + 1.6, h: 5.0 });
+      for (let i = 0; i < 4; i++) {
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.5, 14), vMat([0x2563eb, 0xdc2626, 0x16a34a, 0xf59e0b][i], 0.6, 0.3));
+        barrel.position.set(ix + 6.2 + (i % 2) * 1.35, 0.75, iz + 3.4 + Math.floor(i / 2) * 1.35); scene.add(barrel);
+      }
+      for (const [ox, oz] of [[-3.5, 4.6], [-1.4, 4.6], [-2.45, 4.6]]) {
+        box(1.9, 0.18, 1.9, wood, ix + ox, 0.12, iz + oz);
+        box(1.6, 1.25, 1.6, vMat(crateColors[Math.abs(Math.round(ox * 3)) % 6], 0.95), ix + ox, oz === 4.6 && ox === -2.45 ? 1.85 : 0.85, iz + oz);
+      }
+      colliders.push({ minX: ix - 4.6, maxX: ix - 0.3, minZ: iz + 3.5, maxZ: iz + 5.7, h: 1.6 });
+      // 叉車(室內一台)
+      const fkX = ix + 2.8, fkZ = iz + 4.8, fkMat = vMat(0xf59e0b, 0.55, 0.3);
+      box(1.5, 1.1, 2.6, fkMat, fkX, 0.75, fkZ);
+      box(0.16, 2.8, 0.16, steel, fkX - 0.6, 1.6, fkZ - 1.6);
+      box(0.16, 2.8, 0.16, steel, fkX + 0.6, 1.6, fkZ - 1.6);
+      box(0.22, 0.1, 1.6, steel, fkX - 0.45, 0.35, fkZ - 2.4);
+      box(0.22, 0.1, 1.6, steel, fkX + 0.45, 0.35, fkZ - 2.4);
+      box(1.5, 1.1, 1.4, wood, fkX, 0.95, fkZ - 2.5);
+      for (const [ox, oz] of [[-0.8, -0.9], [0.8, -0.9], [-0.8, 0.9], [0.8, 0.9]]) {
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 14), vMat(0x111827, 0.95));
+        wheel.rotation.z = Math.PI / 2; wheel.position.set(fkX + ox, 0.42, fkZ + oz); scene.add(wheel);
+      }
+      colliders.push({ minX: fkX - 1.0, maxX: fkX + 1.0, minZ: fkZ - 3.4, maxZ: fkZ + 1.4, h: 2.4 });
+      // 櫃檯+倉管+價目牌
+      box(5.5, 1.2, 1.3, vMat(0x334155, 0.65), ix - 6.8, 0.6, iz + 6.6);
+      box(5.9, 0.15, 1.6, vMat(0xf59e0b, 0.6), ix - 6.8, 1.27, iz + 6.6);
+      colliders.push({ minX: ix - 9.7, maxX: ix - 3.9, minZ: iz + 5.9, maxZ: iz + 7.3, h: 1.35 });
+      addInteriorNPC(ix - 6.8, iz + 7.5, 0xf59e0b, 0x334155, Math.PI, false);
+      interiorSpots.push({ kind: 'warehouse-shop', def, x: ix - 6.8, z: iz + 4.9, label: '📦 向倉管老吳買補給' });
+      const price = posterMesh(['急救包 $80 · 手雷 $350', '車燃油 $10,000', '船/飛機燃油有售'], '#1c1917', '#fbbf24', 5.2, 2.6);
+      price.position.set(ix - 10.72, 3.6, iz + 6.4); price.rotation.y = Math.PI / 2; scene.add(price);
+      addInteriorNPC(ix + 5.0, iz + 6.2, 0x38bdf8, 0x334155, Math.PI, false);
+      for (const ox of [-6, 0, 6]) {
+        const lamp = new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.7, 16), vMat(0x334155, 0.5, 0.6));
+        lamp.position.set(ix + ox, 5.3, iz); scene.add(lamp);
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffe9a8 }));
+        bulb.position.set(ix + ox, 5.0, iz); scene.add(bulb);
+      }
+      const light = new THREE.PointLight(0xfff3d6, 1.2, 42);
+      light.position.set(ix, 5.2, iz); scene.add(light); (def.lights = def.lights || []).push(light);
+    }
+
+    function buildCasinoInterior(def) {
+      const ix = def.inside.x, iz = def.inside.z, W = 26, D = 19, H = 6;
+      roomShell(def, W, D, H, patternTexture('checker', '#450a0a', '#b45309'), 0x3b0a0a);
+      const gold = vMat(0xf5c542, 0.3, 0.75), red = vMat(0x991b1b, 0.7), dark = vMat(0x1c0a0a, 0.65);
+      box(5, 0.06, D - 3, vMat(0x7f1d1d, 1), ix, 0.04, iz + 0.5).castShadow = false;
+      const sign = makeNeonSign('🎰 霁哥賭場 CASINO', '#ffd700', 13);
+      sign.position.set(ix, 5.1, iz - 9.18); scene.add(sign);
+      // 老虎機一排(西牆 x6)+一排(北牆 x4)
+      const slotFaces = ['7 7 7', '💎 💎 💎', '🍒 🍒 🍒', '⭐ ⭐ ⭐', '🍋 🍋 🍋', '7 💎 7'];
+      function slotMachine(x, z, ry, face) {
+        const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+        box(1.35, 2.5, 0.95, red, 0, 1.25, 0, g);
+        box(1.45, 0.4, 1.0, gold, 0, 2.68, 0, g);
+        const scr = posterMesh([face], '#111827', '#ffd700', 1.15, 0.72);
+        scr.position.set(0, 1.95, 0.5); g.add(scr);
+        box(0.95, 0.5, 0.1, dark, 0, 1.15, 0.5, g);
+        const btn = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 12), new THREE.MeshBasicMaterial({ color: 0xff2e88 }));
+        btn.position.set(0, 0.95, 0.56); g.add(btn);
+        venueAnim.slotLights.push(btn.material);
+        box(0.1, 1.15, 0.1, gold, 0.82, 1.75, 0.25, g);
+        const knob = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 12), vMat(0xdc2626, 0.4));
+        knob.position.set(0.82, 2.4, 0.25); g.add(knob);
+        const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.18, 16), gold);
+        stool.position.set(0, 0.78, 1.25); g.add(stool);
+        box(0.14, 0.72, 0.14, gold, 0, 0.36, 1.25, g);
+      }
+      for (let i = 0; i < 6; i++) slotMachine(ix - 12.1, iz - 6.8 + i * 2.55, Math.PI / 2, slotFaces[i]);
+      colliders.push({ minX: ix - 12.8, maxX: ix - 11.3, minZ: iz - 7.7, maxZ: iz + 6.9, h: 2.6 });
+      for (let i = 0; i < 4; i++) slotMachine(ix - 7.6 + i * 2.55, iz - 8.5, 0, slotFaces[(i + 2) % 6]);
+      colliders.push({ minX: ix - 8.5, maxX: ix + 1.6, minZ: iz - 9.2, maxZ: iz - 7.9, h: 2.6 });
+      interiorSpots.push({ kind: 'casino-slots', def, x: ix - 9.8, z: iz - 1.5, label: '🎰 玩老虎機（下注500萬起）' });
+      // 大小骰子桌(中央):綠呢橢圓桌+籌碼堆+荷官
+      const table = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 0.5, 28), vMat(0x14532d, 0.9));
+      table.scale.z = 0.72; table.position.set(ix + 2.5, 0.95, iz - 1.5); scene.add(table);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.17, 10, 40), gold);
+      rim.rotation.x = Math.PI / 2; rim.scale.y = 0.72; rim.position.set(ix + 2.5, 1.22, iz - 1.5); scene.add(rim);
+      box(1.2, 0.75, 1.2, dark, ix + 2.5, 0.4, iz - 1.5);
+      const diceSign = posterMesh(['大小骰子', '大 11-17 · 小 4-10', '豹子莊家通吃'], '#052e16', '#fbbf24', 3.6, 2.2);
+      diceSign.position.set(ix + 2.5, 3.6, iz - 5.4); scene.add(diceSign);
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * Math.PI * 2;
+        for (let k = 0; k < 3; k++) {
+          const chip = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.13, 18),
+            vMat([0xdc2626, 0x2563eb, 0x16a34a, 0xf5c542, 0xec4899, 0x7c3aed][i], 0.5));
+          chip.position.set(ix + 2.5 + Math.cos(a) * 2.2, 1.28 + k * 0.14, iz - 1.5 + Math.sin(a) * 1.55); scene.add(chip);
+        }
+      }
+      for (const [ox, oz] of [[-1.6, 0.4], [0.2, -0.3], [1.7, 0.5]]) {
+        const die = box(0.52, 0.52, 0.52, vMat(0xf8fafc, 0.5), ix + 2.5 + ox, 1.48, iz - 1.5 + oz);
+        die.rotation.y = ox;
+      }
+      colliders.push({ minX: ix - 1.1, maxX: ix + 6.1, minZ: iz - 4.1, maxZ: iz + 1.1, h: 1.25 });
+      addInteriorNPC(ix + 2.5, iz - 4.9, 0xf8fafc, 0x111827, 0, false); // 荷官
+      interiorSpots.push({ kind: 'casino-dice', def, x: ix + 2.5, z: iz + 2.6, label: '🎲 玩大小骰子（下注500萬起）' });
+      // 牌桌(東)+客人+沙發+籌碼兌換櫃檯
+      for (const oz of [-4.5, 1.5]) {
+        const t2 = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 0.45, 24), vMat(0x14532d, 0.9));
+        t2.position.set(ix + 10.2, 0.92, iz + oz); scene.add(t2);
+        box(0.9, 0.75, 0.9, dark, ix + 10.2, 0.4, iz + oz);
+        for (let k = 0; k < 4; k++)
+          box(0.5, 0.06, 0.7, vMat(0xf8fafc, 0.7), ix + 10.2 + Math.cos(k * 1.7) * 0.95, 1.19, iz + oz + Math.sin(k * 1.7) * 0.95);
+        colliders.push({ minX: ix + 8.2, maxX: ix + 12.2, minZ: iz + oz - 2.0, maxZ: iz + oz + 2.0, h: 1.2 });
+        addInteriorNPC(ix + 10.2, iz + oz - 2.6, 0xf8fafc, 0x111827, 0, false);
+        addInteriorNPC(ix + 8.4, iz + oz + 1.8, [0xec4899, 0x38bdf8][oz < 0 ? 0 : 1], 0x22262e, Math.PI, true);
+      }
+      box(6.5, 1.25, 1.3, dark, ix + 7.5, 0.63, iz + 7.6);
+      box(6.9, 0.15, 1.6, gold, ix + 7.5, 1.32, iz + 7.6);
+      colliders.push({ minX: ix + 4.1, maxX: ix + 10.9, minZ: iz + 6.9, maxZ: iz + 8.3, h: 1.4 });
+      const cage = posterMesh(['籌碼兌換', '驗資2億入場'], '#1c0a0a', '#ffd700', 4.4, 2.4);
+      cage.position.set(ix + 7.5, 3.6, iz + 9.18); cage.rotation.y = Math.PI; scene.add(cage);
+      addInteriorNPC(ix + 7.5, iz + 8.6, 0x7f1d1d, 0x111827, Math.PI, false);
+      interiorSpots.push({ kind: 'talk', def, x: ix + 7.5, z: iz + 5.6, label: '💰 籌碼兌換櫃檯',
+        title: '💰 籌碼兌換', line: '櫃檯阿金：「老闆大氣！老虎機三個7賠50倍，大小骰子贏了翻倍。下注500萬起，最高1億，祝您好運！」' });
+      addInteriorNPC(ix - 9.6, iz + 4.6, 0xf472b6, 0x22262e, -Math.PI / 2, true);
+      addInteriorNPC(ix + 2.5, iz + 4.4, 0xfacc15, 0x334155, Math.PI, false);
+      sofaSet(ix - 6.5, iz + 7.4, 0x7f1d1d, Math.PI);
+      colliders.push({ minX: ix - 8.4, maxX: ix - 4.6, minZ: iz + 6.5, maxZ: iz + 8.3, h: 1.1 });
+      chandelier(ix + 2.5, iz - 1.5, 4.9); chandelier(ix - 7, iz + 3, 4.9);
+      const light = new THREE.PointLight(0xffe2b0, 1.25, 46);
+      light.position.set(ix, 5.2, iz); scene.add(light); (def.lights = def.lights || []).push(light);
+      const light2 = new THREE.PointLight(0xffd700, 0.6, 28);
+      light2.position.set(ix - 9, 3.6, iz - 2); scene.add(light2); (def.lights = def.lights || []).push(light2);
     }
 
     // 走進門光圈傳送(室內外),冷卻防來回彈
@@ -2683,7 +3459,16 @@
       if (state.doorCooldownUntil && now < state.doorCooldownUntil) return;
       const px = state.playerPos.x, pz = state.playerPos.z;
       for (const def of enterables) {
+        if (state.contentLocked && def.kind !== 'food') continue; // 劇情未通關:銀行/新建築不可進入
         if (!state.insideName && Math.hypot(px - def.door.x, pz - (def.door.z + 0.7)) < 1.7 && state.playerPos.y < 2) {
+          if (def.kind === 'casino') {
+            const assets = window.__totalAssets ? window.__totalAssets() : state.cash;
+            if (assets < 200000000) {
+              state.doorCooldownUntil = now + 2200;
+              showToast('🎰 保安攔住你：「驗資不足，需2億資產（現金+銀行存款）才能進賭場！」你現有 $' + Math.floor(assets).toLocaleString());
+              return;
+            }
+          }
           state.playerPos.set(def.inside.x, 0, def.inside.z + 2.4);
           state.playerVelY = 0; state.insideName = def.name;
           state.doorCooldownUntil = now + 1400;
@@ -4271,9 +5056,10 @@
     function resolveCircleAABB(pos, radius, yOverride) {
       const y = yOverride !== undefined ? yOverride : (pos.y || 0);
       pos.x = THREE.MathUtils.clamp(pos.x, -430, 330);
-      pos.z = THREE.MathUtils.clamp(pos.z, -190, 210);
+      pos.z = THREE.MathUtils.clamp(pos.z, -190, 650); // 室內房間在 z -60..575 遠處
       for (let i = 0; i < colliders.length; i++) {
         const b = colliders[i];
+        if (b.venue && (b.venue.startsWith('generic-') !== !!state.contentLocked)) continue;
         if (y >= b.h - 0.05) continue;
         const cx = THREE.MathUtils.clamp(pos.x, b.minX, b.maxX);
         const cz = THREE.MathUtils.clamp(pos.z, b.minZ, b.maxZ);
@@ -4299,6 +5085,7 @@
     }
     function pointInCollider(x, z, y) {
       for (const b of colliders) {
+        if (b.venue && (b.venue.startsWith('generic-') !== !!state.contentLocked)) continue;
         if ((y || 0) >= b.h - 0.05) continue;
         if (x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ) return true;
       }
@@ -6482,6 +7269,7 @@
         }); ctx.stroke();
       }
       for (const b of minimapBuildings) {
+        if (b.venue && (b.venue.startsWith('generic-') !== !!state.contentLocked)) continue;
         ctx.fillStyle = b.color || '#4b525b';
         const dx = (b.x - px) * scale, dz = (b.z - pz) * scale;
         if (Math.abs(dx) < 95 && Math.abs(dz) < 95) ctx.fillRect(dx - b.w * scale / 2, dz - b.d * scale / 2, b.w * scale, b.d * scale);
@@ -6507,18 +7295,29 @@
       }
       ctx.restore();
       // Edge-clamped mission / user marker (screen space after radar rotation)
-      const drawEdgePoint = (wx, wz, color, diamond) => {
+      const drawEdgePoint = (wx, wz, color, diamond, label) => {
         let dx = (wx - px) * scale, dz = (wz - pz) * scale;
         const cos = Math.cos(state.camYaw), sin = Math.sin(state.camYaw);
         let rx = dx * cos - dz * sin, ry = dx * sin + dz * cos;
         const len = Math.hypot(rx, ry);
+        if (len > 78) label = null; // 遠處只顯示點,近處才顯示名稱,避免邊緣標籤擠成一團
         if (len > 62) { rx = rx / len * 62; ry = ry / len * 62; }
         ctx.save(); ctx.translate(cx + rx, cy + ry);
         ctx.fillStyle = color; ctx.strokeStyle = '#111'; ctx.lineWidth = 1.5;
         ctx.beginPath();
         if (diamond) { ctx.moveTo(0, -7); ctx.lineTo(6, 0); ctx.lineTo(0, 7); ctx.lineTo(-6, 0); }
         else ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
-        ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        if (label) {
+          ctx.font = '900 12px "PingFang SC","Microsoft YaHei",sans-serif';
+          ctx.textAlign = rx > 18 ? 'right' : rx < -18 ? 'left' : 'center';
+          const tx = rx > 18 ? -9 : rx < -18 ? 9 : 0;
+          const ty = Math.abs(rx) <= 18 ? (ry > 0 ? 16 : -13) : 4;
+          ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+          ctx.strokeText(label, tx, ty);
+          ctx.fillStyle = '#ffffff'; ctx.fillText(label, tx, ty);
+        }
+        ctx.restore();
       };
       if (!state.storyDone && STORY_MISSIONS[state.missionIdx] && state.gameMode === 'story') {
         const pt = getMissionTarget(STORY_MISSIONS[state.missionIdx]);
@@ -6528,7 +7327,11 @@
       drawEdgePoint(GARAGE_POS.x, GARAGE_POS.z, '#22d3ee', false); // 車庫
       drawEdgePoint(DOCK.x, DOCK.z, '#38bdf8', true); // 碼頭
       drawEdgePoint(ISLAND.x, ISLAND.z, '#4ade80', true); // 人工島
-      for (const def of enterables) drawEdgePoint(def.door.x, def.door.z, '#f472b6', false); // 可進入大樓
+      for (const def of enterables) {
+        if (state.contentLocked && def.kind !== 'food') continue; // 劇情未通關不標新建築
+        const named = ['club', 'hotel', 'finance', 'villa', 'warehouse', 'casino'].includes(def.kind);
+        drawEdgePoint(def.door.x, def.door.z, named ? def.color : '#f472b6', false, named ? def.sign : null); // 可進入大樓(第三批帶名稱)
+      }
       // North indicator
       const nx = cx + Math.sin(state.camYaw) * 61, ny = cy - Math.cos(state.camYaw) * 61;
       ctx.fillStyle = 'rgba(8,10,14,0.72)'; ctx.beginPath(); ctx.arc(nx, ny, 10, 0, Math.PI * 2); ctx.fill();
@@ -6649,7 +7452,8 @@
       }
       ctx.setLineDash([]);
       for (const b of minimapBuildings) {
-        ctx.fillStyle = '#59616b';
+        if (b.venue && (b.venue.startsWith('generic-') !== !!state.contentLocked)) continue;
+        ctx.fillStyle = b.venue && !b.venue.startsWith('generic-') ? (b.color || '#59616b') : '#59616b';
         ctx.fillRect(X(b.x - b.w / 2), Z(b.z - b.d / 2), b.w * scale, b.d * scale);
       }
       // Park paths
@@ -6694,7 +7498,28 @@
       icon(GARAGE_POS.x, GARAGE_POS.z, '#22d3ee', 'P'); // 車庫 GARAGE
       icon(DOCK.x, DOCK.z, '#38bdf8', '⚓'); // 碼頭買船
       icon(ISLAND.x, 40, '#4ade80', '島'); // 人工島
-      for (const def of enterables) { if (def.kind === 'bank') icon(def.door.x, def.door.z + 4, '#f5c542', '$'); else icon(def.door.x, def.door.z, '#f472b6', '門'); } // 可進入大樓/銀行
+      const venueIcons = { club: '♪', hotel: 'H', finance: '¥', villa: '墅', warehouse: '倉', casino: '賭' };
+      for (const def of enterables) {
+        if (state.contentLocked && def.kind !== 'food') continue; // 劇情未通關不標新建築
+        if (def.kind === 'bank') icon(def.door.x, def.door.z + 4, '#f5c542', '$');
+        else if (venueIcons[def.kind]) {
+          icon(def.door.x, def.door.z, def.color, venueIcons[def.kind]);
+          // 名稱標籤:深色底襯+逐處避讓,字大看得清
+          const lp = { club: [0, 24, 'center'], hotel: [-15, 0, 'right'], finance: [0, 24, 'center'],
+            villa: [-15, -14, 'right'], warehouse: [-15, 16, 'right'], casino: [0, 24, 'center'] }[def.kind] || [14, 0, 'left'];
+          ctx.font = '900 16px "PingFang SC","Microsoft YaHei",sans-serif';
+          const tw = ctx.measureText(def.sign).width;
+          const lx = X(def.door.x) + lp[0], ly = Z(def.door.z) + lp[1];
+          const bx = lp[2] === 'right' ? lx - tw - 6 : lp[2] === 'center' ? lx - tw / 2 - 6 : lx - 6;
+          ctx.fillStyle = 'rgba(5,8,14,0.78)';
+          ctx.beginPath(); ctx.roundRect(bx, ly - 11, tw + 12, 22, 7); ctx.fill();
+          ctx.strokeStyle = def.color; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.textAlign = lp[2]; ctx.fillStyle = '#ffffff';
+          ctx.fillText(def.sign, lx, ly + 1);
+          ctx.textAlign = 'center';
+        }
+        else icon(def.door.x, def.door.z, '#f472b6', '門');
+      } // 可進入大樓/銀行/第三批場所(圖標+名稱)
       const policePt = getDistrictCenter('油麻地警署總部');
       icon(policePt.x, policePt.z, '#38bdf8', '★');
       if (!state.storyDone && STORY_MISSIONS[state.missionIdx] && state.gameMode === 'story') {
@@ -7313,6 +8138,31 @@
         if (modesEl) modesEl.textContent = locked ? '🔒 未解锁（通关剧情或兑换开启）' : '✅ 已解锁';
       }
       window.__refreshModeLocks = refreshModeLocks;
+      // ---- 劇情內容門控:未通關時銀行/手機/新建築/龍蝦牛排全部不出現,通關後才有 ----
+      // 自由/聯機(通關或兌換解鎖)正常有;兌換未通關者劇情模式仍沒有,直到通關。
+      function applyContentGate() {
+        const cleared = !!(accountUser && (accountUser.everCleared || accountUser.storyDone));
+        const locked = state.gameMode === 'story' && !cleared;
+        state.contentLocked = locked;
+        for (const [kind, group] of Object.entries(venueGroups)) {
+          group.visible = kind.startsWith('generic-') ? locked : !locked;
+        }
+        for (const def of enterables) if (def.kind === 'food') {
+          if (def.menuBoard) def.menuBoard.visible = !locked;
+          (def.posterMeshes || []).forEach(m => { m.visible = !locked; });
+        }
+        const phoneBtn = document.getElementById('btn-phone');
+        if (phoneBtn) phoneBtn.style.display = locked ? 'none' : '';
+        if (locked) {
+          const pm = document.getElementById('phone-modal');
+          if (pm) pm.style.display = 'none';
+          const bm = document.getElementById('bank-modal');
+          if (bm) bm.style.display = 'none';
+        }
+        return locked;
+      }
+      window.__applyContentGate = applyContentGate;
+      window.__contentLocked = () => !!state.contentLocked;
       // ---- 现金服务器存档:登录加载,变化防抖增量同步 ----
       let lastSyncedCash = null;
       let cashSyncBusy = false;
@@ -7365,7 +8215,7 @@
         if (!accountUser) return;
         accountUser.missionIdx = state.missionIdx;
         accountUser.storyDone = state.storyDone;
-        if (state.storyDone) { accountUser.everCleared = true; accountUser.modesUnlocked = true; refreshModeLocks(); }
+        if (state.storyDone) { accountUser.everCleared = true; accountUser.modesUnlocked = true; refreshModeLocks(); applyContentGate(); } // 通關後新內容出現
         try {
           const r = await fetch('/api/story', {
             method: 'POST', headers: { 'content-type': 'application/json' },
@@ -7406,8 +8256,9 @@
           ? ('霁哥直升機 × ' + accountUser.heliCount + ' 架(停在人工島停機坪)') : '還沒有直升機,人工島 $100,000,000 一架';
       }
       window.__refreshBankUI = refreshBankUI;
+      window.__totalAssets = () => state.cash + bankBalance(); // 賭場驗資:現金+銀行存款
       function setModalPaused() {
-        const anyOpen = ['phone-modal', 'bank-modal', 'food-modal'].some(id => {
+        const anyOpen = ['phone-modal', 'bank-modal', 'food-modal', 'venue-modal'].some(id => {
           const el = document.getElementById(id); return el && el.style.display !== 'none';
         });
         if (state.started && !state.wasted) state.paused = anyOpen || state.shopOpen || state.garageOpen || state.pauseOpen;
@@ -7484,7 +8335,7 @@
         document.getElementById('food-msg').textContent = '';
         const list = document.getElementById('food-list');
         list.innerHTML = '';
-        menu.items.forEach(it => {
+        menu.items.filter(it => !(state.contentLocked && (it.name.includes('龍蝦') || it.name.includes('牛排')))).forEach(it => { // 劇情未通關:無龍蝦牛排
           const row = document.createElement('div');
           row.className = 'food-item';
           row.innerHTML = '<div><div style="font-size:16px;font-weight:900;">' + it.icon + ' ' + it.name + '</div>' +
@@ -7519,7 +8370,8 @@
         const label = document.getElementById('eat-label');
         const bar = document.getElementById('eat-bar');
         wrap.style.display = 'block';
-        showToast(it.icon + ' 开始吃' + it.name + '（遊戲時間 +' + foodTimeLabel(it) + '，进食中不能开火）');
+        const verb = it.verb || '進食';
+        showToast(it.icon + ' ' + (it.startText || ('开始吃' + it.name + '（遊戲時間 +' + foodTimeLabel(it) + '，进食中不能开火）')));
         const timer = setInterval(() => {
           if (state.wasted) { clearInterval(timer); state.eating = null; wrap.style.display = 'none'; return; }
           const done = (performance.now() - state.eating.startedAt) / 1000;
@@ -7530,7 +8382,7 @@
           state.gameTimeMinutes = (state.eating.startClock + advance * eased) % 1440;
           if (typeof updateDayNight === 'function') updateDayNight(0);
           const clockNow = formatClock(state.gameTimeMinutes);
-          label.textContent = it.icon + ' 进食中：' + it.name + ' · 🕐 ' + clockNow + ' · 还剩 ' + left.toFixed(1) + ' 秒';
+          label.textContent = it.icon + ' ' + verb + '中：' + it.name + ' · 🕐 ' + clockNow + ' · 还剩 ' + left.toFixed(1) + ' 秒';
           bar.style.width = Math.min(100, done / secs * 100) + '%';
           if (done >= secs) {
             clearInterval(timer);
@@ -7540,7 +8392,7 @@
             wrap.style.display = 'none';
             const gained = healPlayer(it.heal, null);
             updateHUD();
-            showToast((gained > 0 ? ('😋 吃完' + it.name + '，回血 +' + gained) : ('😋 吃完' + it.name + '，满血享受美味')) + ' · 🕐 ' + formatClock(state.gameTimeMinutes));
+            showToast((it.doneText ? it.doneText : (gained > 0 ? ('😋 吃完' + it.name + '，回血 +' + gained) : ('😋 吃完' + it.name + '，满血享受美味'))) + ' · 🕐 ' + formatClock(state.gameTimeMinutes));
           }
         }, 50);
       }
@@ -7557,6 +8409,350 @@
       document.getElementById('food-modal').addEventListener('click', e => {
         if (e.target.id === 'food-modal') { e.target.style.display = 'none'; setModalPaused(); }
       });
+
+      // ---- 第三批場所玩法:夜總會/酒店/財經中心/別墅/倉庫/賭場 ----
+      function addCash(delta) {
+        state.cash = Math.max(0, Math.min(CASH_CAP, state.cash + delta));
+        updateHUD();
+        return state.cash;
+      }
+      function minutesToMorning() {
+        const cur = state.gameTimeMinutes % 1440;
+        let diff = (480 - cur + 1440) % 1440;
+        if (diff < 60) diff += 1440; // 至少睡1小時,睡到次日早上8點
+        return Math.round(diff);
+      }
+      let venueBet = 5000000; // 賭場下注:最低500萬,最高1億
+      let casinoBusy = false;
+      const casinoRng = () => (window.__casinoRng ? window.__casinoRng() : Math.random());
+      function venueRow(icon, name, desc, btnText, onClick, disabled) {
+        const row = document.createElement('div');
+        row.className = 'food-item';
+        row.innerHTML = '<div><div style="font-size:16px;font-weight:900;">' + icon + ' ' + name + '</div>' +
+          '<div style="font-size:12px;color:#94a3b8;margin-top:2px;">' + desc + '</div></div>';
+        const btn = document.createElement('button');
+        btn.className = 'food-buy-btn'; btn.textContent = btnText; btn.disabled = !!disabled;
+        if (onClick) btn.addEventListener('click', onClick);
+        row.appendChild(btn);
+        document.getElementById('venue-list').appendChild(row);
+        return btn;
+      }
+      function openVenue(title, sub) {
+        document.getElementById('venue-title').textContent = title;
+        document.getElementById('venue-sub').innerHTML = sub +
+          '<br>現金 <strong style="color:#4ade80;">$' + Math.floor(state.cash).toLocaleString() + '</strong> · 生命 ' + Math.ceil(state.hp) + ' / ' + state.maxHp + ' · 🕐 ' + formatClock(state.gameTimeMinutes);
+        document.getElementById('venue-extra').innerHTML = '';
+        document.getElementById('venue-list').innerHTML = '';
+        const msg = document.getElementById('venue-msg');
+        msg.textContent = ''; msg.style.color = '#fda4af';
+        document.getElementById('venue-modal').style.display = 'flex';
+        setModalPaused();
+      }
+      function closeVenue() {
+        document.getElementById('venue-modal').style.display = 'none';
+        setModalPaused();
+      }
+      function venueMsg(text, ok) {
+        const msg = document.getElementById('venue-msg');
+        msg.style.color = ok ? '#86efac' : '#fda4af';
+        msg.textContent = text;
+      }
+      function timedActivity(item) { closeVenue(); startEating(item); }
+      function sleepActivity(name, icon, price, verb) {
+        if (state.cash < price) { venueMsg('現金不足 $' + price.toLocaleString()); return; }
+        if (state.eating) { venueMsg('正在' + (state.eating.verb || '進食') + '，等會兒再睡'); return; }
+        addCash(-price);
+        const mins = minutesToMorning();
+        timedActivity({ name, icon, heal: 100, eat: 4, gt: mins, verb: verb || '睡覺',
+          startText: icon + ' ' + name + '，睡到明早 08:00（回滿血）…',
+          doneText: '🌅 睡醒了！' + name + '一夜好眠，滿血復活' });
+      }
+      function betPicker() {
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;';
+        wrap.innerHTML = '<div style="width:100%;font-size:13px;font-weight:900;color:#fbbf24;">下注金額（最低500萬 · 最高1億）</div>';
+        for (const amt of [5000000, 10000000, 50000000, 100000000]) {
+          const b = document.createElement('button');
+          b.className = 'food-buy-btn'; b.id = 'venue-bet-' + amt;
+          b.textContent = amt >= 100000000 ? '$1億' : '$' + (amt / 10000) + '萬';
+          b.style.background = venueBet === amt ? 'linear-gradient(135deg,#f59e0b,#b45309)' : '#334155';
+          b.addEventListener('click', () => { venueBet = amt; openCasino(currentCasinoKind); });
+          wrap.appendChild(b);
+        }
+        document.getElementById('venue-extra').appendChild(wrap);
+      }
+      let currentCasinoKind = 'casino-slots';
+      function openCasino(kind) {
+        currentCasinoKind = kind;
+        if (kind === 'casino-slots') {
+          openVenue('🎰 老虎機', '荷官：「三個7賠<b>50倍</b>，💎30倍，⭐20倍，🍒10倍，🍋8倍，任意一對2倍！」');
+          betPicker();
+          const reels = document.createElement('div');
+          reels.id = 'slot-reels';
+          reels.style.cssText = 'font-size:52px;text-align:center;padding:14px;background:#111827;border:2px solid #f5c542;border-radius:16px;margin-bottom:12px;letter-spacing:12px;';
+          reels.textContent = '🎰 🎰 🎰';
+          document.getElementById('venue-extra').appendChild(reels);
+          const btn = venueRow('🎰', '拉杆！', '下注 $' + venueBet.toLocaleString() + '，贏錢直接入賬', '下注拉杆', spinSlot, state.cash < venueBet);
+          btn.id = 'btn-slot-spin';
+          if (state.cash < venueBet) venueMsg('現金不足下注 $' + venueBet.toLocaleString() + '，去銀行取錢吧');
+        } else {
+          openVenue('🎲 大小骰子', '荷官：「三顆骰子，<b>大 11-17 / 小 4-10</b>，贏了翻倍（賠1倍），豹子莊家通吃！」');
+          betPicker();
+          const dice = document.createElement('div');
+          dice.id = 'dice-result';
+          dice.style.cssText = 'font-size:52px;text-align:center;padding:14px;background:#052e16;border:2px solid #f5c542;border-radius:16px;margin-bottom:12px;letter-spacing:12px;';
+          dice.textContent = '🎲 🎲 🎲';
+          document.getElementById('venue-extra').appendChild(dice);
+          const b1 = venueRow('🔺', '押大（11-17）', '下注 $' + venueBet.toLocaleString() + '，贏了得 $' + (venueBet * 2).toLocaleString(), '押大', () => rollDice('big'), state.cash < venueBet);
+          b1.id = 'btn-dice-big';
+          const b2 = venueRow('🔻', '押小（4-10）', '下注 $' + venueBet.toLocaleString() + '，贏了得 $' + (venueBet * 2).toLocaleString(), '押小', () => rollDice('small'), state.cash < venueBet);
+          b2.id = 'btn-dice-small';
+          if (state.cash < venueBet) venueMsg('現金不足下注 $' + venueBet.toLocaleString() + '，去銀行取錢吧');
+        }
+      }
+      function spinSlot() {
+        if (casinoBusy) return;
+        if (venueBet < 5000000 || venueBet > 100000000) { venueMsg('下注必須在500萬到1億之間'); return; }
+        if (state.cash < venueBet) { venueMsg('現金不足 $' + venueBet.toLocaleString()); return; }
+        casinoBusy = true;
+        addCash(-venueBet);
+        const symbols = ['7️⃣', '💎', '⭐', '🍒', '🍋'];
+        const pay = { '7️⃣': 50, '💎': 30, '⭐': 20, '🍒': 10, '🍋': 8 };
+        const reelsEl = document.getElementById('slot-reels');
+        const btn = document.getElementById('btn-slot-spin');
+        if (btn) btn.disabled = true;
+        let ticks = 0;
+        const timer = setInterval(() => {
+          ticks++;
+          const cur = [0, 1, 2].map(() => symbols[Math.floor(casinoRng() * symbols.length)]);
+          if (reelsEl) reelsEl.textContent = cur.join(' ');
+          if (ticks >= 12) {
+            clearInterval(timer);
+            casinoBusy = false;
+            const [a, b, c] = cur;
+            let mult = 0;
+            if (a === b && b === c) mult = pay[a];
+            else if (a === b || b === c || a === c) mult = 2;
+            const win = venueBet * mult;
+            if (win > 0) addCash(win);
+            AudioSys.playPickup();
+            const text = mult > 0
+              ? '🎉 ' + cur.join(' ') + ' 中了 ' + mult + ' 倍！贏得 $' + win.toLocaleString() + '（淨賺 $' + (win - venueBet).toLocaleString() + '）'
+              : '💸 ' + cur.join(' ') + ' 沒中，輸掉 $' + venueBet.toLocaleString();
+            venueMsg(text, mult > 0);
+            showToast(text);
+            if (btn) btn.disabled = state.cash < venueBet;
+            window.__lastCasinoResult = { kind: 'slots', symbols: cur, bet: venueBet, mult, win, cash: state.cash };
+          }
+        }, 80);
+      }
+      function rollDice(choice) {
+        if (casinoBusy) return;
+        if (venueBet < 5000000 || venueBet > 100000000) { venueMsg('下注必須在500萬到1億之間'); return; }
+        if (state.cash < venueBet) { venueMsg('現金不足 $' + venueBet.toLocaleString()); return; }
+        casinoBusy = true;
+        addCash(-venueBet);
+        const faces = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+        const diceEl = document.getElementById('dice-result');
+        let ticks = 0;
+        const timer = setInterval(() => {
+          ticks++;
+          const cur = [0, 1, 2].map(() => 1 + Math.floor(casinoRng() * 6));
+          if (diceEl) diceEl.textContent = cur.map(n => faces[n - 1]).join(' ');
+          if (ticks >= 10) {
+            clearInterval(timer);
+            casinoBusy = false;
+            const sum = cur[0] + cur[1] + cur[2];
+            const triple = cur[0] === cur[1] && cur[1] === cur[2];
+            const isBig = sum >= 11;
+            const won = !triple && ((choice === 'big') === isBig);
+            const win = won ? venueBet * 2 : 0;
+            if (win > 0) addCash(win);
+            AudioSys.playPickup();
+            const text = triple
+              ? '🎲 ' + cur.join('+') + '=' + sum + ' 豹子！莊家通吃，輸掉 $' + venueBet.toLocaleString()
+              : won
+                ? '🎉 ' + cur.join('+') + '=' + sum + ' ' + (isBig ? '大' : '小') + '！押中了，贏得 $' + win.toLocaleString() + '（淨賺 $' + venueBet.toLocaleString() + '）'
+                : '💸 ' + cur.join('+') + '=' + sum + ' ' + (isBig ? '大' : '小') + '，押錯了，輸掉 $' + venueBet.toLocaleString();
+            venueMsg(text, won);
+            showToast(text);
+            window.__lastCasinoResult = { kind: 'dice', dice: cur, sum, choice, bet: venueBet, win, cash: state.cash };
+            openCasinoKeepMsg(text, won);
+          }
+        }, 90);
+      }
+      function openCasinoKeepMsg(text, ok) {
+        const kind = currentCasinoKind;
+        const diceText = document.getElementById('dice-result') ? document.getElementById('dice-result').textContent : '';
+        openCasino(kind);
+        if (diceText && document.getElementById('dice-result')) document.getElementById('dice-result').textContent = diceText;
+        venueMsg(text, ok);
+      }
+      window.__openCasino = openCasino;
+      window.__spinSlot = spinSlot;
+      window.__rollDice = rollDice;
+
+      // 蹦迪小遊戲:跟節奏按方向,賺小費
+      let danceGame = null;
+      function openDance() {
+        const hour = state.gameTimeMinutes / 60;
+        const night = hour >= 19 || hour < 6;
+        openVenue('🪩 舞池蹦迪', 'DJ阿強：「' + (night ? '夜晚場子最熱！' : '白天人少，晚上更熱鬧哦。') + '跟著節奏按方向鍵，跳得好客人給小費！」');
+        const prompt = document.createElement('div');
+        prompt.id = 'dance-prompt';
+        prompt.style.cssText = 'font-size:56px;text-align:center;padding:10px;background:#2a1245;border:2px solid #ff2e88;border-radius:16px;margin-bottom:12px;';
+        prompt.textContent = '🪩';
+        document.getElementById('venue-extra').appendChild(prompt);
+        const dirs = [['⬅️', 'left'], ['⬆️', 'up'], ['⬇️', 'down'], ['➡️', 'right']];
+        const pad = document.createElement('div');
+        pad.style.cssText = 'display:flex;gap:10px;justify-content:center;margin-bottom:12px;';
+        for (const [icon, dir] of dirs) {
+          const b = document.createElement('button');
+          b.className = 'food-buy-btn'; b.id = 'dance-' + dir; b.textContent = icon;
+          b.style.cssText = 'font-size:30px;padding:14px 20px;background:linear-gradient(135deg,#a855f7,#ec4899);';
+          b.addEventListener('click', () => dancePress(dir));
+          pad.appendChild(b);
+        }
+        document.getElementById('venue-extra').appendChild(pad);
+        venueRow('🪩', '開始蹦迪', '8 個節拍，每拍按對方向得 $5,000 小費，全對獎勵 $20,000，跳完推進1小時', '開始跳舞', startDance, false);
+      }
+      function startDance() {
+        if (danceGame) return;
+        const dirs = ['left', 'up', 'down', 'right'];
+        const icons = { left: '⬅️', up: '⬆️', down: '⬇️', right: '➡️' };
+        danceGame = { round: 0, score: 0, target: null, timer: null };
+        const next = () => {
+          if (!danceGame) return;
+          if (danceGame.round >= 8) { finishDance(); return; }
+          danceGame.round++;
+          danceGame.target = dirs[Math.floor(Math.random() * 4)];
+          const el = document.getElementById('dance-prompt');
+          if (el) el.textContent = icons[danceGame.target] + ' ' + danceGame.round + '/8';
+          danceGame.timer = setTimeout(next, 950);
+        };
+        venueMsg('音樂響起！跟著箭頭按！', true);
+        next();
+      }
+      function dancePress(dir) {
+        if (!danceGame || !danceGame.target) return;
+        if (dir === danceGame.target) {
+          danceGame.score++;
+          danceGame.target = null;
+          venueMsg('🎵 節奏對了！已對 ' + danceGame.score + ' 拍', true);
+        } else {
+          venueMsg('💦 踩錯拍了…', false);
+        }
+      }
+      function finishDance() {
+        const score = danceGame.score;
+        danceGame = null;
+        const tips = score * 5000 + (score === 8 ? 20000 : 0);
+        if (tips > 0) addCash(tips);
+        AudioSys.playPickup();
+        window.__lastDance = { score, tips, cash: state.cash };
+        timedActivity({ name: '蹦迪', icon: '🪩', heal: 10, eat: 3, gt: 60, verb: '蹦迪',
+          startText: '🪩 跳完一曲，客人小費 $' + tips.toLocaleString() + '（對了 ' + score + '/8 拍）',
+          doneText: '🪩 蹦迪結束，小費 $' + tips.toLocaleString() + ' 入賬，精神 +10' });
+      }
+      window.__openDance = openDance;
+
+      async function warehouseBuy(item) {
+        if (state.cash < item.price) { venueMsg('現金不足 $' + item.price.toLocaleString()); return; }
+        if (item.kind === 'medkit') { addCash(-80); state.medkits++; }
+        else if (item.kind === 'grenade') { addCash(-350); state.grenades++; state.ammo[3] = state.grenades; refreshHeldWeapon(); }
+        else {
+          if (!accountUser) { venueMsg('請先登入再買燃油'); return; }
+          try {
+            await syncCash();
+            const api = item.kind === 'car' ? '/api/buy-fuel' : '/api/buy-fuel-kind';
+            const r = await fetch(api, { method: 'POST', headers: { 'content-type': 'application/json' },
+              body: JSON.stringify(item.kind === 'car' ? {} : { kind: item.kind }) });
+            const data = await r.json().catch(() => ({}));
+            if (!r.ok) { venueMsg(data.error || '購買失敗'); return; }
+            accountUser.cash = data.cash; state.cash = data.cash; lastSyncedCash = data.cash;
+            if (data.fuelCans != null) accountUser.fuelCans = data.fuelCans;
+            if (data.boatFuel != null) accountUser.boatFuel = data.boatFuel;
+            if (data.heliFuel != null) accountUser.heliFuel = data.heliFuel;
+            refreshFuelBtn();
+          } catch (e) { venueMsg('網絡連不上，購買失敗'); return; }
+        }
+        AudioSys.playPickup(); updateHUD();
+        openWarehouse();
+        venueMsg('✅ 已購買 ' + item.name + '，現金 $' + Math.floor(state.cash).toLocaleString(), true);
+      }
+      function openWarehouse() {
+        openVenue('📦 島上倉庫補給', '倉管老吳：「島上補給齊全，價格和城裡黑市一樣，童叟無欺！」');
+        const items = [
+          { icon: '💊', name: '戰術急救包', desc: '按 Q 使用回血75 · 現有 ' + state.medkits + ' 個', price: 80, kind: 'medkit' },
+          { icon: '💣', name: '手雷', desc: '現有 ' + state.grenades + ' 顆', price: 350, kind: 'grenade' },
+          { icon: '🛢️', name: '車燃油', desc: '已囤 ' + ((accountUser && accountUser.fuelCans) || 0) + ' 桶', price: 10000, kind: 'car' },
+          { icon: '⛽', name: '船燃油', desc: '已囤 ' + ((accountUser && accountUser.boatFuel) || 0) + ' 桶', price: 1000000, kind: 'boat' },
+          { icon: '🚁', name: '直升機燃油', desc: '已囤 ' + ((accountUser && accountUser.heliFuel) || 0) + ' 桶', price: 10000000, kind: 'heli' }
+        ];
+        for (const it of items)
+          venueRow(it.icon, it.name, it.desc, '$' + it.price.toLocaleString() + ' 購買', () => warehouseBuy(it), state.cash < it.price);
+      }
+      window.__openWarehouse = openWarehouse;
+
+      function openVenueSpot(spot) {
+        const hour = state.gameTimeMinutes / 60;
+        const night = hour >= 19 || hour < 6;
+        if (spot.kind === 'talk') {
+          openVenue(spot.title, spot.line);
+          venueRow('💬', '知道了', '繼續逛逛', '好的', closeVenue, false);
+        } else if (spot.kind === 'club-bar') {
+          openVenue('🍸 夜總會吧台', '調酒師小美：「' + (night ? '夜裡的酒最香！' : '白天先來杯無酒精的，晚上再嗨！') + '」');
+          const drinks = [
+            { icon: '🍺', name: '冰啤酒', price: 200, heal: 15, gt: 30, desc: '冰鎮爽口' },
+            { icon: '🍹', name: '霓虹雞尾酒', price: 600, heal: 30, gt: 60, desc: '粉紫漸層，夜總會招牌' },
+            { icon: '🥃', name: '威士忌加冰', price: 1500, heal: 50, gt: 60, desc: '醇厚回甘' },
+            { icon: '🍾', name: '香檳塔', price: 8000, heal: 100, gt: 120, desc: '全場矚目，回滿血' }
+          ];
+          for (const d of drinks)
+            venueRow(d.icon, d.name, d.desc + ' · 回血 +' + d.heal + ' · ⏱遊戲時間 +' + (d.gt >= 120 ? '2小時' : d.gt >= 60 ? '1小時' : '30分鐘'),
+              '$' + d.price.toLocaleString() + ' 點酒', () => {
+                if (state.cash < d.price) { venueMsg('現金不足'); return; }
+                addCash(-d.price);
+                timedActivity({ name: d.name, icon: d.icon, heal: d.heal, eat: 3, gt: d.gt, verb: '喝酒',
+                  startText: d.icon + ' 小美調好' + d.name + '，慢慢品…',
+                  doneText: d.icon + ' 喝完' + d.name + '，神清氣爽' });
+              }, state.cash < d.price);
+        } else if (spot.kind === 'club-dance') {
+          openDance();
+        } else if (spot.kind === 'hotel-desk') {
+          openVenue('🛎️ 霁哥大酒店前台', '接待小林：「歡迎光臨！開房睡到明早八點，回滿血，房間隨您挑。」');
+          venueRow('🛏️', '標準間', '睡到明早08:00 · 回滿血', '$2,000 開房', () => sleepActivity('標準間', '🛏️', 2000), state.cash < 2000);
+          venueRow('🌃', '豪華套房', '高層海景+早餐 · 睡到明早08:00 · 回滿血', '$8,000 開房', () => sleepActivity('豪華套房', '🌃', 8000), state.cash < 8000);
+          venueRow('👑', '總統套房', '頂層全景+管家 · 睡到明早08:00 · 回滿血', '$20,000 開房', () => sleepActivity('總統套房', '👑', 20000), state.cash < 20000);
+        } else if (spot.kind === 'finance-elevator') {
+          openVenue('🛗 信義財經中心電梯', '保安：「電梯直達樓頂停機坪，風景一流。樓頂可以跳傘，也能乘電梯下來。」');
+          venueRow('🏙️', '上樓頂', '信義財經中心樓頂（32米）', '乘電梯上樓', () => {
+            closeVenue();
+            state.insideName = null;
+            state.playerPos.set(73, 32.05, -81);
+            state.playerVelY = 0; state.onGround = true;
+            state.doorCooldownUntil = performance.now() + 1400;
+            playerMesh.position.copy(state.playerPos);
+            showLocationBanner('信義財經中心 · 樓頂');
+            showToast('🛗 到樓頂了！按跳躍鍵跳傘，或走近樓頂電梯口下樓');
+          }, false);
+        } else if (spot.kind === 'villa-sleep') {
+          openVenue('🛏️ 海島別墅臥室', '管家阿珍：「床鋪好了，聽著海浪睡最香。」');
+          venueRow('😴', '午睡2小時', '回血+50 · 推進2小時', '免費午睡', () => {
+            timedActivity({ name: '午睡', icon: '😴', heal: 50, eat: 3, gt: 120, verb: '午睡',
+              startText: '😴 躺下聽海浪聲…', doneText: '😴 午睡醒來，精神多了' });
+          }, false);
+          venueRow('🌙', '睡到明早', '睡到明早08:00 · 回滿血', '免費過夜', () => sleepActivity('海島別墅', '🏝️', 0), false);
+        } else if (spot.kind === 'warehouse-shop') {
+          openWarehouse();
+        } else if (spot.kind === 'casino-slots' || spot.kind === 'casino-dice') {
+          openCasino(spot.kind);
+        }
+      }
+      window.__openVenueSpot = openVenueSpot;
+      document.getElementById('btn-close-venue').addEventListener('click', closeVenue);
+      document.getElementById('venue-modal').addEventListener('click', e => { if (e.target.id === 'venue-modal') closeVenue(); });
+
       // ---- 室內互動點:走近櫃檯/ATM 出現按鈕 ----
       let nearSpot = null;
       function checkInteriorSpots() {
@@ -7568,8 +8764,33 @@
             if (Math.hypot(state.playerPos.x - spot.x, state.playerPos.z - spot.z) < 3.2) { nearSpot = spot; break; }
           }
         }
+        // 信義財經中心樓頂:走近電梯口可下樓
+        if (!nearSpot && !state.insideName && !state.inCar && !state.wasted &&
+            state.playerPos.y > 30 && Math.hypot(state.playerPos.x - 73, state.playerPos.z - (-81)) < 4.5) {
+          nearSpot = { kind: 'elevator-down', label: '🛗 乘電梯下樓（回大堂）' };
+        }
         if (nearSpot) { btn.textContent = nearSpot.label; btn.style.display = 'block'; }
         else btn.style.display = 'none';
+        // 室內燈光只在玩家進入該建築時開啟(省手機幀率)
+        for (const def of enterables) if (def.lights) for (const l of def.lights) l.visible = state.insideName === def.name;
+        // 場所動畫:舞池地磚閃爍/燈球旋轉/激光/跳舞客人/老虎機燈
+        const vt = performance.now() / 1000;
+        const vHour = state.gameTimeMinutes / 60;
+        const vNight = (vHour >= 19 || vHour < 6) ? 1 : 0.45;
+        for (const tile of venueAnim.tiles) {
+          const k = 0.45 + 0.55 * Math.abs(Math.sin(vt * 3.2 + tile.phase));
+          tile.mat.color.copy(tile.base).multiplyScalar(k * (0.7 + 0.6 * vNight));
+        }
+        if (venueAnim.ball) venueAnim.ball.rotation.y = vt * 0.9;
+        venueAnim.lasers.forEach((cone, i) => { cone.rotation.y = vt * (0.7 + i * 0.13); cone.material.opacity = 0.08 + 0.1 * vNight; });
+        if (venueAnim.clubLight) venueAnim.clubLight.intensity = 0.75 + 0.65 * vNight + Math.sin(vt * 4) * 0.12;
+        for (const d of venueAnim.dancers) {
+          d.group.position.y = Math.abs(Math.sin(vt * 4.4 + d.phase)) * 0.16;
+          d.group.rotation.y += 0.012;
+          if (d.armL) d.armL.rotation.x = -2.4 + Math.sin(vt * 4.4 + d.phase) * 0.55;
+          if (d.armR) d.armR.rotation.x = -2.4 - Math.sin(vt * 4.4 + d.phase) * 0.55;
+        }
+        venueAnim.slotLights.forEach((m, i) => { m.color.setHex(Math.floor(vt * 3 + i) % 2 ? 0xff2e88 : 0xffd700); });
         // 室內 NPC 輕微晃動(活人感)
         const t = performance.now() / 1000;
         for (const n of interiorNPCs) {
@@ -7582,7 +8803,18 @@
       document.getElementById('interact-menu-btn').addEventListener('click', () => {
         if (!nearSpot) return;
         if (nearSpot.kind === 'bank') toggleBankPanel(true, nearSpot.where);
-        else openFoodMenu(nearSpot.def);
+        else if (nearSpot.kind === 'food') openFoodMenu(nearSpot.def);
+        else if (nearSpot.kind === 'elevator-down') {
+          const def = enterables.find(e => e.kind === 'finance');
+          state.insideName = def.name;
+          state.playerPos.set(def.inside.x, 0, def.inside.z + 2.4);
+          state.playerVelY = 0;
+          state.doorCooldownUntil = performance.now() + 1400;
+          playerMesh.position.copy(state.playerPos);
+          showLocationBanner(def.name);
+          showToast('🛗 回到財經中心大堂');
+        }
+        else openVenueSpot(nearSpot);
       });
 
       window.addEventListener('beforeunload', () => {
@@ -7978,6 +9210,7 @@
         if (window.__clearMissionVehicles) window.__clearMissionVehicles(); // 任務載具不殘留到下一局/通關後
         const switchingToFree = (mode === 'free' || mode === 'online') && (!state.started || (state.gameMode !== 'free' && state.gameMode !== 'online'));
         state.gameMode = mode;
+        applyContentGate(); // 劇情未通關:隱藏銀行/手機/新建築
         if (mode === 'story' && accountUser) {
           state.missionIdx = Math.min(accountUser.missionIdx || 0, STORY_MISSIONS.length);
           state.storyDone = !!accountUser.storyDone || state.missionIdx >= STORY_MISSIONS.length;
