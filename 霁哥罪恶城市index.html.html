@@ -387,7 +387,15 @@
     #heal-float { position:fixed; right:26px; top:118px; z-index:60; color:#4ade80; font-size:22px; font-weight:900; text-shadow:0 2px 8px #000; opacity:0; pointer-events:none; }
     #heal-float.show { animation:healFloat 1.4s ease-out; }
     /* 手機面板 / 銀行 / 美食菜單 */
-    #btn-phone { background:linear-gradient(135deg,#ec4899,#7c3aed); border-color:rgba(255,255,255,.45); font-size:15px; padding:3px 10px; }
+    #btn-phone { position:fixed; top:76px; left:max(16px,env(safe-area-inset-left,16px)); z-index:58; display:flex; align-items:center; gap:6px; background:linear-gradient(135deg,#ec4899,#7c3aed); border:2px solid rgba(255,255,255,.75); border-radius:99px; color:#fff; font-size:16px; font-weight:900; padding:10px 16px; cursor:pointer; pointer-events:auto; box-shadow:0 8px 24px rgba(236,72,153,.55); animation:phonePulse 1.6s ease-in-out infinite; }
+    #btn-phone:active { transform:scale(.94); }
+    @keyframes phonePulse { 0%,100%{box-shadow:0 8px 24px rgba(236,72,153,.45)} 50%{box-shadow:0 8px 34px rgba(236,72,153,.95)} }
+    @media (max-height:500px) { #btn-phone { top:72px; font-size:14px; padding:8px 13px; } }
+    @media (orientation:portrait) { #btn-phone { top:214px; } }
+    #eat-progress { position:fixed; left:50%; bottom:150px; transform:translateX(-50%); z-index:59; width:min(320px,80vw); display:none; background:rgba(8,10,20,.82); border:1px solid rgba(255,255,255,.35); border-radius:14px; padding:10px 14px; color:#fff; text-align:center; pointer-events:none; }
+    #eat-progress .eat-label { font-size:15px; font-weight:900; margin-bottom:7px; }
+    #eat-bar-wrap { height:10px; background:rgba(255,255,255,.18); border-radius:99px; overflow:hidden; }
+    #eat-bar { height:100%; width:0%; background:linear-gradient(90deg,#22c55e,#f5c542); border-radius:99px; }
     .phone-frame { width:min(92vw,360px); max-height:96dvh; overflow-y:auto; background:linear-gradient(180deg,#1b2436,#0d1322); border:3px solid #334155; border-radius:34px; padding:14px 16px 14px; box-shadow:0 24px 60px rgba(0,0,0,.7), inset 0 0 0 2px rgba(255,255,255,.06); color:#f1f5f9; }
     .phone-notch { width:110px; height:14px; background:#05080f; border-radius:0 0 14px 14px; margin:-14px auto 6px; }
     .phone-title { text-align:center; font-size:19px; font-weight:900; letter-spacing:1px; }
@@ -527,7 +535,6 @@
 
     <div id="status-panel" class="hud-interactive">
       <div class="top-btn-row">
-        <button id="btn-phone" class="hud-btn" title="手機:銀行存款/車輛信息">📱</button>
         <button id="btn-shop" class="hud-btn" title="黑市補給商店 (B)">商店</button>
         <button id="btn-map" class="hud-btn" title="查看全城地圖 (M)">地圖</button>
         <button id="btn-touch-toggle" class="hud-btn" title="切換觸控按鈕">觸控</button>
@@ -551,6 +558,8 @@
         <span id="medkit-count">1 個</span>
       </button>
     </div>
+    <button id="btn-phone" type="button" title="霁哥手机:银行存款/车辆信息">📱 霁哥手机</button>
+    <div id="eat-progress"><div class="eat-label" id="eat-label">🍗 进食中…</div><div id="eat-bar-wrap"><div id="eat-bar"></div></div></div>
     <div id="heal-float">+75</div>
     <div id="rob-float">+$100</div>
     <button id="interact-menu-btn" type="button">🍜 點餐</button>
@@ -639,7 +648,8 @@
         <div class="menu-panel blue" id="account-panel">
           <h2>查看账号</h2>
           <div class="menu-account-name">👤 <span id="account-name"></span></div>
-          <div style="font-size:14px; color:#86efac; font-weight:800; margin-bottom:10px;">💵 现金 $<span id="account-cash">500</span><span id="account-god" style="color:#fde68a; font-size:12px; margin-left:8px;"></span></div>
+          <div style="font-size:14px; color:#86efac; font-weight:800; margin-bottom:6px;">💵 现金 $<span id="account-cash">500</span><span id="account-god" style="color:#fde68a; font-size:12px; margin-left:8px;"></span></div>
+          <div style="font-size:14px; color:#f5c542; font-weight:800; margin-bottom:10px;">🏦 银行余额 $<span id="account-bank">0</span><span style="color:#94a3b8; font-size:11px; margin-left:8px;">现金/存款上限各1000亿</span></div>
           <div class="home-redeem-box">
             <div style="font-size:11px; color:#fde68a; font-weight:700; margin-bottom:6px;">🎁 兑换码 / REDEEM CODE</div>
             <div class="home-redeem-row">
@@ -1864,6 +1874,9 @@
       { name: '手雷', magSize: 1, fireRate: 0.65, damage: 120, spread: 0, pellets: 1, range: 25, auto: false }
     ];
 
+    const CASH_CAP = 100000000000; // 随身现金上限1000亿
+    const BANK_CAP = 100000000000; // 银行余额上限1000亿
+    window.__CASH_CAP = CASH_CAP;
     const state = {
       started: false,
       gameMode: 'story',
@@ -1887,6 +1900,7 @@
       hp: 100,
       maxHp: 100,
       cash: 500,
+      eating: null,
       wanted: 0,
       wantedTimer: 0,
       currentWep: 0,
@@ -2299,22 +2313,22 @@
     // ===== 室內美食菜單(不同室內賣不同美食,購買食用回血) =====
     const FOOD_MENUS = {
       shilin: { clerk: '阿珠', line: '帥哥!夜市剛開攤,蚵仔煎現煎的,珍奶半糖去冰最讚!', items: [
-        { icon: '🧋', name: '珍珠奶茶', price: 60, heal: 15, desc: 'Q彈珍珠+濃香奶茶' },
-        { icon: '🦪', name: '蚵仔煎', price: 120, heal: 30, desc: '夜市招牌,海味十足' },
-        { icon: '🍗', name: '大雞排', price: 180, heal: 45, desc: '比臉還大的脆皮雞排' },
-        { icon: '🍚', name: '滷肉飯套餐', price: 250, heal: 65, desc: '滷肉+滷蛋+青菜,吃飽吃滿' } ] },
+        { icon: '🧋', name: '珍珠奶茶', price: 60, heal: 15, eat: 2, desc: 'Q彈珍珠+濃香奶茶' },
+        { icon: '🦪', name: '蚵仔煎', price: 120, heal: 30, eat: 3, desc: '夜市招牌,海味十足' },
+        { icon: '🍗', name: '大雞排', price: 180, heal: 45, eat: 4, desc: '比臉還大的脆皮雞排' },
+        { icon: '🍚', name: '滷肉飯套餐', price: 250, heal: 65, eat: 5, desc: '滷肉+滷蛋+青菜,吃飽吃滿' } ] },
       ximen: { clerk: '小凱', line: '歡迎光臨!新出的冰淇淋超人氣,漢堡套餐也剛炸好!', items: [
-        { icon: '🍦', name: '彩虹冰淇淋', price: 80, heal: 20, desc: '三球彩虹,拍照超好看' },
-        { icon: '🍔', name: '雙層牛肉堡', price: 200, heal: 50, desc: '雙層牛肉+起司瀑布' },
-        { icon: '🍟', name: '炸雞薯條套餐', price: 320, heal: 75, desc: '炸雞+薯條+汽水,快樂全套' } ] },
+        { icon: '🍦', name: '彩虹冰淇淋', price: 80, heal: 20, eat: 2, desc: '三球彩虹,拍照超好看' },
+        { icon: '🍔', name: '雙層牛肉堡', price: 200, heal: 50, eat: 4, desc: '雙層牛肉+起司瀑布' },
+        { icon: '🍟', name: '炸雞薯條套餐', price: 320, heal: 75, eat: 5, desc: '炸雞+薯條+汽水,快樂全套' } ] },
       hotel: { clerk: '林經理', line: '先生您好,海濱酒店餐廳為您服務。主廚牛排是本店招牌。', items: [
-        { icon: '🫖', name: '英式下午茶', price: 800, heal: 60, desc: '三層點心塔+伯爵茶' },
-        { icon: '🥩', name: '主廚牛排', price: 2000, heal: 100, desc: '乾式熟成,入口即化,回滿血' },
-        { icon: '🦞', name: '龍蝦海鮮套餐', price: 5000, heal: 100, desc: '整隻龍蝦,帝王享受,回滿血' } ] },
+        { icon: '🫖', name: '英式下午茶', price: 800, heal: 60, eat: 6, desc: '三層點心塔+伯爵茶' },
+        { icon: '🥩', name: '主廚牛排', price: 2000, heal: 100, eat: 8, desc: '乾式熟成,入口即化,回滿血' },
+        { icon: '🦞', name: '龍蝦海鮮套餐', price: 5000, heal: 100, eat: 10, desc: '整隻龍蝦,帝王享受,回滿血' } ] },
       island: { clerk: '阿海', line: 'Aloha!剛摘的椰子冰冰涼涼,海鮮拼盤是今天現撈的!', items: [
-        { icon: '🥥', name: '冰椰子', price: 100, heal: 25, desc: '現開椰子,清甜解渴' },
-        { icon: '🍍', name: '熱帶水果盤', price: 300, heal: 45, desc: '鳳梨芒果西瓜,滿滿維他命' },
-        { icon: '🦐', name: '海島海鮮拼盤', price: 600, heal: 70, desc: '蝦蟹貝類,海島的味道' } ] }
+        { icon: '🥥', name: '冰椰子', price: 100, heal: 25, eat: 2, desc: '現開椰子,清甜解渴' },
+        { icon: '🍍', name: '熱帶水果盤', price: 300, heal: 45, eat: 3, desc: '鳳梨芒果西瓜,滿滿維他命' },
+        { icon: '🦐', name: '海島海鮮拼盤', price: 600, heal: 70, eat: 6, desc: '蝦蟹貝類,海島的味道' } ] }
     };
     const interiorNPCs = [];   // 室內店員/食客(靜態+輕微晃動)
     const interiorSpots = [];  // 互動點 {kind:'food'|'bank', def, x,z, label}
@@ -4526,6 +4540,7 @@
     }
 
     function fireWeapon() {
+      if (state.eating) { showToast('🍽️ 进食中，不能开火'); return; }
       if ((state.inCar && state.inCar.type !== 'boat' && state.inCar.type !== 'heli') || state.wasted || state.reloading || state.fireCooldown > 0) return;
       if (state.currentWep === 3) {
         throwGrenade();
@@ -5244,7 +5259,7 @@
       state.missionActive = false;
       clearMissionEnemies();
       clearEnemyBoats();
-      state.cash += m.reward;
+      state.cash = Math.min(CASH_CAP, state.cash + m.reward);
       AudioSys.playMission();
       showToast(`任務完成！獲得 $${m.reward}`);
       state.missionIdx++;
@@ -5300,10 +5315,13 @@
         n.mesh.rotation.x = Math.PI / 2;
         n.mesh.position.y = 0.25;
         if (!n.isGang) addWanted(n.isPolice ? 0.6 : 0.35);
-        const robAmt = n.isPolice ? 150 + Math.floor(Math.random() * 250)
-          : n.isGang ? 200 + Math.floor(Math.random() * 400)
-          : 20 + Math.floor(Math.random() * 180);
-        spawnPickup(n.mesh.position.x, n.mesh.position.z, robAmt, n.isPolice ? '警察' : n.isGang ? '黑龍會' : '路人');
+        // 掉钱概率约1/3(下调2/3),金额区间不变
+        if (Math.random() < 1 / 3) {
+          const robAmt = n.isPolice ? 150 + Math.floor(Math.random() * 250)
+            : n.isGang ? 200 + Math.floor(Math.random() * 400)
+            : 20 + Math.floor(Math.random() * 180);
+          spawnPickup(n.mesh.position.x, n.mesh.position.z, robAmt, n.isPolice ? '警察' : n.isGang ? '黑龍會' : '路人');
+        }
         setTimeout(() => {
           scene.remove(n.mesh);
           const idx = npcs.indexOf(n);
@@ -5315,6 +5333,8 @@
 
     // 测试钩子(无头浏览器逐关实测用)
     window.__npcs = npcs;
+    window.__pickups = pickups;
+    window.__spawnSingleNPC = spawnSingleNPC;
     window.__cars = cars;
     window.__damageNPC = damageNPC;
     window.__setupMission = setupMission;
@@ -5794,7 +5814,7 @@
       }
 
       const sprint = state.keys['ShiftLeft'] || state.keys['ShiftRight'];
-      const speed = state.parachuteOpen ? 9.5 : (sprint ? 11.5 : 6.5);
+      const speed = state.eating ? 2.2 : (state.parachuteOpen ? 9.5 : (sprint ? 11.5 : 6.5));
 
       const fwd = new THREE.Vector3(-Math.sin(state.camYaw), 0, -Math.cos(state.camYaw));
       const right = new THREE.Vector3(Math.cos(state.camYaw), 0, -Math.sin(state.camYaw));
@@ -5947,7 +5967,7 @@
         const p = pickups[i];
         p.mesh.rotation.y += dt * 3;
         if (p.mesh.position.distanceTo(state.playerPos) < 1.8) {
-          state.cash += p.amount;
+          state.cash = Math.min(CASH_CAP, state.cash + p.amount); if (state.cash >= CASH_CAP) showToast('💵 现金已达上限1000亿，存进银行吧');
           AudioSys.playPickup();
           showRobFloat('+$' + p.amount);
           showToast(p.fromWho ? `💰 搶到${p.fromWho}的錢 +$${p.amount}` : `拾取現金 +$${p.amount}`);
@@ -7301,6 +7321,8 @@
         }
         const cashEl = document.getElementById('account-cash');
         if (cashEl) cashEl.textContent = state.cash.toLocaleString();
+        const bankEl = document.getElementById('account-bank');
+        if (bankEl) bankEl.textContent = (accountUser.bankBalance || 0).toLocaleString();
         const godEl = document.getElementById('account-god');
         if (godEl) godEl.textContent = accountUser.godUnlocked ? '⭐ 无敌已解锁' : '';
         const carsEl = document.getElementById('account-cars');
@@ -7365,6 +7387,7 @@
         set('phone-cash-amount', fmt(state.cash));
         set('bank2-amount', fmt(bankBalance()));
         set('bank2-cash', fmt(state.cash));
+        set('account-bank', Math.floor(bankBalance()).toLocaleString());
         set('phone-user', accountUser ? ('賬戶 ' + accountUser.username + ' · 銀行賬戶 · 車輛信息') : '請先登入');
         const owned = new Set((accountUser && accountUser.ownedCars) || []);
         const myCars = GARAGE_CATALOG.filter(c => owned.has(c.key));
@@ -7413,6 +7436,8 @@
         if (!amount || amount <= 0) { msg.textContent = '先輸入金額,或點快捷金額'; return; }
         if (action === 'deposit' && amount > state.cash) { msg.textContent = '身上現金只有 $' + state.cash.toLocaleString() + ',存不了這麼多'; return; }
         if (action === 'withdraw' && amount > bankBalance()) { msg.textContent = '銀行存款只有 $' + bankBalance().toLocaleString() + ',取不了這麼多'; return; }
+        if (action === 'deposit' && bankBalance() + amount > BANK_CAP) { msg.textContent = '🏦 银行余额上限1000亿，存不下了'; return; }
+        if (action === 'withdraw' && state.cash + amount > CASH_CAP) { msg.textContent = '💵 随身现金上限1000亿，取不下了'; return; }
         msg.textContent = '處理中…'; msg.style.color = '#fda4af';
         try {
           await syncCash(); // 先同步現金,伺服器餘額才準
@@ -7460,7 +7485,7 @@
           const row = document.createElement('div');
           row.className = 'food-item';
           row.innerHTML = '<div><div style="font-size:16px;font-weight:900;">' + it.icon + ' ' + it.name + '</div>' +
-            '<div style="font-size:12px;color:#94a3b8;margin-top:2px;">' + it.desc + ' · 回血 +' + it.heal + '</div></div>';
+            '<div style="font-size:12px;color:#94a3b8;margin-top:2px;">' + it.desc + ' · 回血 +' + it.heal + ' · ⏱进食 ' + (it.eat || 3) + ' 秒</div></div>';
           const btn = document.createElement('button');
           btn.className = 'food-buy-btn';
           btn.textContent = '$' + it.price + ' 購買食用';
@@ -7475,16 +7500,39 @@
       }
       function buyFood(it) {
         const msg = document.getElementById('food-msg');
-        if (state.hp >= state.maxHp) { msg.textContent = '生命值已滿,吃不下了!受傷了再來吃'; return; }
+        if (state.eating) { msg.textContent = '正在吃' + state.eating.name + '，吃完再点'; return; }
         if (state.cash < it.price) { msg.textContent = '現金不足 $' + it.price; return; }
         state.cash -= it.price;
-        const gained = healPlayer(it.heal, null);
         updateHUD();
-        msg.style.color = '#86efac';
-        msg.textContent = '😋 吃了' + it.name + ',回血 +' + gained + '(生命 ' + Math.ceil(state.hp) + '/' + state.maxHp + ')';
-        showToast(it.icon + ' ' + it.name + ' 回血 +' + gained);
-        if (currentFoodDef) openFoodMenuKeepMsg(currentFoodDef, msg.textContent);
+        document.getElementById('food-modal').style.display = 'none';
+        setModalPaused();
+        startEating(it);
       }
+      function startEating(it) {
+        const secs = it.eat || 3;
+        state.eating = { name: it.name, icon: it.icon, heal: it.heal, secs, startedAt: performance.now() };
+        const wrap = document.getElementById('eat-progress');
+        const label = document.getElementById('eat-label');
+        const bar = document.getElementById('eat-bar');
+        wrap.style.display = 'block';
+        showToast(it.icon + ' 开始吃' + it.name + '（' + secs + '秒，进食中不能开火）');
+        const timer = setInterval(() => {
+          if (state.wasted) { clearInterval(timer); state.eating = null; wrap.style.display = 'none'; return; }
+          const done = (performance.now() - state.eating.startedAt) / 1000;
+          const left = Math.max(0, secs - done);
+          label.textContent = it.icon + ' 进食中：' + it.name + ' · 还剩 ' + left.toFixed(1) + ' 秒';
+          bar.style.width = Math.min(100, done / secs * 100) + '%';
+          if (done >= secs) {
+            clearInterval(timer);
+            state.eating = null;
+            wrap.style.display = 'none';
+            const gained = healPlayer(it.heal, null);
+            updateHUD();
+            showToast(gained > 0 ? ('😋 吃完' + it.name + '，回血 +' + gained) : ('😋 吃完' + it.name + '，满血享受美味'));
+          }
+        }, 100);
+      }
+      window.__startEating = startEating;
       function openFoodMenuKeepMsg(def, text) {
         openFoodMenu(def);
         const msg = document.getElementById('food-msg');
@@ -8154,7 +8202,10 @@
           homeRedeemInput.value = '';
           homeRedeemInput.blur();
           homeRedeemMsg.style.color = '#4ade80';
-          homeRedeemMsg.textContent = '✅ 兑换成功！现金 +$100,000,000，人物无敌已解锁，自由/联机模式已解锁';
+          const added = (typeof data.added === 'number') ? data.added : 5000000000;
+          homeRedeemMsg.textContent = added > 0
+            ? ('✅ 兑换成功！现金 +$' + added.toLocaleString() + '，人物无敌已解锁，自由/联机模式已解锁')
+            : '✅ 兑换成功！现金已达上限1000亿，人物无敌已解锁，自由/联机模式已解锁';
         } catch (e) {
           homeRedeemMsg.style.color = '#f87171';
           homeRedeemMsg.textContent = '网络连不上兑换服务，请检查网络后再试';

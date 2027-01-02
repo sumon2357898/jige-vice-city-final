@@ -228,12 +228,12 @@ export default {
       const me = await currentUser(request, env);
       if (!me) return err("请先登录再兑换", 401);
       if (String(body.code || "").trim() !== "527788") return err("兑换码无效，请检查后重试");
-      // 527788 永久有效、不限次数:每次兑换 +1 亿并保持无敌解锁
+      // 527788 永久有效、不限次数:每次兑换 +50 亿(现金上限1000亿)并保持无敌解锁
       await env.DB.prepare(
-        "UPDATE users SET cash = MIN(999999999, cash + 100000000), god_unlocked = 1, redeemed = 1 WHERE id = ?"
+        "UPDATE users SET cash = MIN(100000000000, cash + 5000000000), god_unlocked = 1, redeemed = 1 WHERE id = ?"
       ).bind(me.id).run();
       const u = await env.DB.prepare("SELECT cash FROM users WHERE id = ?").bind(me.id).first();
-      return json({ ok: true, cash: u.cash, godUnlocked: true, modesUnlocked: true });
+      return json({ ok: true, cash: u.cash, added: Math.max(0, u.cash - me.cash), godUnlocked: true, modesUnlocked: true });
     }
 
     if (path === "/api/cash" && method === "POST") {
@@ -242,7 +242,7 @@ export default {
       const delta = Math.round(clamp(body.delta, -50000, 50000));
       if (!delta) return json({ ok: true, cash: me.cash });
       await env.DB.prepare(
-        "UPDATE users SET cash = MIN(999999999, MAX(0, cash + ?)) WHERE id = ?"
+        "UPDATE users SET cash = MIN(100000000000, MAX(0, cash + ?)) WHERE id = ?"
       ).bind(delta, me.id).run();
       const u = await env.DB.prepare("SELECT cash FROM users WHERE id = ?").bind(me.id).first();
       return json({ ok: true, cash: u.cash });
@@ -255,13 +255,15 @@ export default {
       if (!me) return err("请先登录", 401);
       const action = String(body.action || "");
       const amount = Math.floor(Number(body.amount));
-      if (!Number.isFinite(amount) || amount <= 0 || amount > 999999999) return err("金额要大于 0");
+      if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000000) return err("金额要大于 0");
       let r;
       if (action === "deposit") {
-        r = await env.DB.prepare("UPDATE users SET cash = cash - ?, bank_balance = bank_balance + ? WHERE id = ? AND cash >= ?").bind(amount, amount, me.id, amount).run();
+        if ((me.bankBalance || 0) + amount > 100000000000) return err("银行余额上限1000亿，存不下了");
+        r = await env.DB.prepare("UPDATE users SET cash = cash - ?, bank_balance = bank_balance + ? WHERE id = ? AND cash >= ? AND bank_balance + ? <= 100000000000").bind(amount, amount, me.id, amount, amount).run();
         if (!r.meta.changes) return err("现金不足，存不了这么多");
       } else if (action === "withdraw") {
-        r = await env.DB.prepare("UPDATE users SET bank_balance = bank_balance - ?, cash = MIN(999999999, cash + ?) WHERE id = ? AND bank_balance >= ?").bind(amount, amount, me.id, amount).run();
+        if (me.cash + amount > 100000000000) return err("随身现金上限1000亿，取不下了");
+        r = await env.DB.prepare("UPDATE users SET bank_balance = bank_balance - ?, cash = cash + ? WHERE id = ? AND bank_balance >= ? AND cash + ? <= 100000000000").bind(amount, amount, me.id, amount, amount).run();
         if (!r.meta.changes) return err("银行存款不足，取不了这么多");
       } else return err("操作不对");
       const u = await env.DB.prepare("SELECT cash, bank_balance FROM users WHERE id = ?").bind(me.id).first();
