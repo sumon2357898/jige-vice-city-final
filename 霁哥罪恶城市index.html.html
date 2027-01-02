@@ -389,7 +389,7 @@
     #heal-float { position:fixed; right:26px; top:118px; z-index:60; color:#4ade80; font-size:22px; font-weight:900; text-shadow:0 2px 8px #000; opacity:0; pointer-events:none; }
     #heal-float.show { animation:healFloat 1.4s ease-out; }
     /* 手機面板 / 銀行 / 美食菜單 */
-    #btn-phone { position:fixed; top:76px; left:max(16px,env(safe-area-inset-left,16px)); z-index:58; display:flex; align-items:center; gap:6px; background:linear-gradient(135deg,#ec4899,#7c3aed); border:2px solid rgba(255,255,255,.75); border-radius:99px; color:#fff; font-size:16px; font-weight:900; padding:10px 16px; cursor:pointer; pointer-events:auto; box-shadow:0 8px 24px rgba(236,72,153,.55); animation:phonePulse 1.6s ease-in-out infinite; }
+    #btn-phone { display:none; position:fixed; top:76px; left:max(16px,env(safe-area-inset-left,16px)); z-index:58; align-items:center; gap:6px; background:linear-gradient(135deg,#ec4899,#7c3aed); border:2px solid rgba(255,255,255,.75); border-radius:99px; color:#fff; font-size:16px; font-weight:900; padding:10px 16px; cursor:pointer; pointer-events:auto; box-shadow:0 8px 24px rgba(236,72,153,.55); animation:phonePulse 1.6s ease-in-out infinite; }
     #btn-phone:active { transform:scale(.94); }
     @keyframes phonePulse { 0%,100%{box-shadow:0 8px 24px rgba(236,72,153,.45)} 50%{box-shadow:0 8px 34px rgba(236,72,153,.95)} }
     @media (max-height:500px) { #btn-phone { top:72px; font-size:14px; padding:8px 13px; } }
@@ -8077,12 +8077,14 @@
         if (story && story.style.display !== 'none') return;
         state.pauseOpen = true; state.mapOpen = true; state.paused = true;
         modal.style.display = 'flex';
+        if (window.__updatePhoneBtnVisibility) window.__updatePhoneBtnVisibility();
         if (document.pointerLockElement) document.exitPointerLock();
         setPauseTab(tab || state.pauseTab || 'map');
       } else {
         state.pauseOpen = false; state.mapOpen = false;
         modal.style.display = 'none';
         if (state.started && !state.wasted && !state.shopOpen && !state.garageOpen) state.paused = false;
+        if (window.__updatePhoneBtnVisibility) window.__updatePhoneBtnVisibility();
       }
     }
     function toggleFullMap(forceState, tab) {
@@ -8868,6 +8870,16 @@
       window.__refreshModeLocks = refreshModeLocks;
       // ---- 劇情內容門控:未通關時銀行/手機/新建築/龍蝦牛排全部不出現,通關後才有 ----
       // 自由/聯機(通關或兌換解鎖)正常有;兌換未通關者劇情模式仍沒有,直到通關。
+      function updatePhoneBtnVisibility() {
+        const phoneBtn = document.getElementById('btn-phone');
+        if (!phoneBtn) return;
+        const startModal = document.getElementById('start-modal');
+        const onMenu = !startModal || startModal.style.display !== 'none';
+        const show = !!state.started && !onMenu && !state.pauseOpen && !state.contentLocked;
+        phoneBtn.style.display = show ? 'flex' : 'none';
+        if (!show) { const pm=document.getElementById('phone-modal'); if(pm) pm.style.display='none'; }
+      }
+      window.__updatePhoneBtnVisibility = updatePhoneBtnVisibility;
       function applyContentGate() {
         const cleared = !!(accountUser && (accountUser.everCleared || accountUser.storyDone));
         const locked = state.gameMode === 'story' && !cleared;
@@ -8879,8 +8891,7 @@
           if (def.menuBoard) def.menuBoard.visible = !locked;
           (def.posterMeshes || []).forEach(m => { m.visible = !locked; });
         }
-        const phoneBtn = document.getElementById('btn-phone');
-        if (phoneBtn) phoneBtn.style.display = locked ? 'none' : '';
+        updatePhoneBtnVisibility();
         if (locked) {
           const pm = document.getElementById('phone-modal');
           if (pm) pm.style.display = 'none';
@@ -10218,6 +10229,7 @@
         state.started = true;
         state.paused = false;
         document.getElementById('start-modal').style.display = 'none';
+        updatePhoneBtnVisibility();
         if (mode === 'free' || mode === 'online') {
           state.missionActive = false;
           clearMissionEnemies();
@@ -10325,6 +10337,7 @@
           state.paused = true;
           showMenuScreen('modes');
           document.getElementById('start-modal').style.display = 'flex';
+          updatePhoneBtnVisibility();
           updateHUD();
           showToast('已退回主菜单');
         } finally {
