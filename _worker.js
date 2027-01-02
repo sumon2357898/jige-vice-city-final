@@ -54,7 +54,7 @@ async function ensureSchema(env) {
     try { await env.DB.prepare(`ALTER TABLE presence ADD COLUMN ${col}`).run(); } catch {}
   }
   // 现金服务器存档 + 兑换码 527788(无敌解锁,每账号一次)
-  for (const col of ["cash INTEGER NOT NULL DEFAULT 500", "god_unlocked INTEGER NOT NULL DEFAULT 0", "redeemed INTEGER NOT NULL DEFAULT 0", "mission_idx INTEGER NOT NULL DEFAULT 0", "story_done INTEGER NOT NULL DEFAULT 0", "fuel_cans INTEGER NOT NULL DEFAULT 0", "boat_owned INTEGER NOT NULL DEFAULT 0", "heli_owned INTEGER NOT NULL DEFAULT 0", "boat_fuel INTEGER NOT NULL DEFAULT 0", "heli_fuel INTEGER NOT NULL DEFAULT 0", "boat_count INTEGER NOT NULL DEFAULT 0", "heli_count INTEGER NOT NULL DEFAULT 0", "ever_cleared INTEGER NOT NULL DEFAULT 0", "bank_balance INTEGER NOT NULL DEFAULT 0"]) {
+  for (const col of ["cash INTEGER NOT NULL DEFAULT 500", "god_unlocked INTEGER NOT NULL DEFAULT 0", "redeemed INTEGER NOT NULL DEFAULT 0", "mission_idx INTEGER NOT NULL DEFAULT 0", "story_done INTEGER NOT NULL DEFAULT 0", "fuel_cans INTEGER NOT NULL DEFAULT 0", "boat_owned INTEGER NOT NULL DEFAULT 0", "heli_owned INTEGER NOT NULL DEFAULT 0", "boat_fuel INTEGER NOT NULL DEFAULT 0", "heli_fuel INTEGER NOT NULL DEFAULT 0", "boat_count INTEGER NOT NULL DEFAULT 0", "heli_count INTEGER NOT NULL DEFAULT 0", "ever_cleared INTEGER NOT NULL DEFAULT 0", "bank_balance INTEGER NOT NULL DEFAULT 0", "chips INTEGER NOT NULL DEFAULT 0", "race_best INTEGER"]) {
     try { await env.DB.prepare(`ALTER TABLE users ADD COLUMN ${col}`).run(); } catch {}
   }
   // 船/直升机多辆:旧布尔迁移为数量(已有船/飞机 -> 数量 1,不清零)
@@ -121,10 +121,10 @@ async function currentUser(request, env) {
   const token = readCookie(request, COOKIE);
   if (!token) return null;
   const row = await env.DB.prepare(
-    "SELECT u.id, u.username, u.cash, u.god_unlocked, u.mission_idx, u.story_done, u.fuel_cans, u.boat_owned, u.heli_owned, u.boat_count, u.heli_count, u.boat_fuel, u.heli_fuel, u.ever_cleared, u.redeemed, u.bank_balance, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?"
+    "SELECT u.id, u.username, u.cash, u.god_unlocked, u.mission_idx, u.story_done, u.fuel_cans, u.boat_owned, u.heli_owned, u.boat_count, u.heli_count, u.boat_fuel, u.heli_fuel, u.ever_cleared, u.redeemed, u.bank_balance, u.chips, u.race_best, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?"
   ).bind(token).first();
   if (!row || row.expires_at < Date.now()) return null;
-  return { id: row.id, username: row.username, cash: row.cash, godUnlocked: !!row.god_unlocked, missionIdx: row.mission_idx || 0, storyDone: !!row.story_done, ownedCars: await ownedCarKeys(env, row.id), fuelCans: row.fuel_cans || 0, boatOwned: (row.boat_count || 0) > 0, heliOwned: (row.heli_count || 0) > 0, boatCount: row.boat_count || 0, heliCount: row.heli_count || 0, boatFuel: row.boat_fuel || 0, heliFuel: row.heli_fuel || 0, everCleared: !!row.ever_cleared, bankBalance: row.bank_balance || 0, modesUnlocked: !!(row.ever_cleared || row.story_done || row.god_unlocked || row.redeemed) };
+  return { id: row.id, username: row.username, cash: row.cash, godUnlocked: !!row.god_unlocked, missionIdx: row.mission_idx || 0, storyDone: !!row.story_done, ownedCars: await ownedCarKeys(env, row.id), fuelCans: row.fuel_cans || 0, boatOwned: (row.boat_count || 0) > 0, heliOwned: (row.heli_count || 0) > 0, boatCount: row.boat_count || 0, heliCount: row.heli_count || 0, boatFuel: row.boat_fuel || 0, heliFuel: row.heli_fuel || 0, everCleared: !!row.ever_cleared, bankBalance: row.bank_balance || 0, chips: row.chips || 0, raceBest: row.race_best || null, modesUnlocked: !!(row.ever_cleared || row.story_done || row.god_unlocked || row.redeemed) };
 }
 
 async function startSession(env, userId) {
@@ -193,20 +193,20 @@ export default {
         return err("这个用户名已被注册，换一个或直接登录", 409);
       }
       const token = await startSession(env, r.meta.last_row_id);
-      return json({ ok: true, user: { id: r.meta.last_row_id, username, cash: 100000, godUnlocked: false, missionIdx: 0, storyDone: false, ownedCars: [], fuelCans: 0, boatOwned: false, heliOwned: false, boatCount: 0, heliCount: 0, boatFuel: 0, heliFuel: 0, everCleared: false, bankBalance: 0, modesUnlocked: false } }, 200,
+      return json({ ok: true, user: { id: r.meta.last_row_id, username, cash: 100000, godUnlocked: false, missionIdx: 0, storyDone: false, ownedCars: [], fuelCans: 0, boatOwned: false, heliOwned: false, boatCount: 0, heliCount: 0, boatFuel: 0, heliFuel: 0, everCleared: false, bankBalance: 0, chips: 0, raceBest: null, modesUnlocked: false } }, 200,
         { "set-cookie": sessionCookie(token) });
     }
 
     if (path === "/api/login" && method === "POST") {
       const username = String(body.username || "").trim();
       const password = String(body.password || "");
-      const u = await env.DB.prepare("SELECT id, username, pass_hash, salt, cash, god_unlocked, mission_idx, story_done, fuel_cans, boat_owned, heli_owned, boat_count, heli_count, boat_fuel, heli_fuel, ever_cleared, redeemed, bank_balance FROM users WHERE username = ?")
+      const u = await env.DB.prepare("SELECT id, username, pass_hash, salt, cash, god_unlocked, mission_idx, story_done, fuel_cans, boat_owned, heli_owned, boat_count, heli_count, boat_fuel, heli_fuel, ever_cleared, redeemed, bank_balance, chips, race_best FROM users WHERE username = ?")
         .bind(username).first();
       if (!u || (await sha256Hex(u.salt + ":" + password)) !== u.pass_hash) {
         return err("用户名或密码不对", 401);
       }
       const token = await startSession(env, u.id);
-      return json({ ok: true, user: { id: u.id, username: u.username, cash: u.cash, godUnlocked: !!u.god_unlocked, missionIdx: u.mission_idx || 0, storyDone: !!u.story_done, ownedCars: await ownedCarKeys(env, u.id), fuelCans: u.fuel_cans || 0, boatOwned: (u.boat_count || 0) > 0, heliOwned: (u.heli_count || 0) > 0, boatCount: u.boat_count || 0, heliCount: u.heli_count || 0, boatFuel: u.boat_fuel || 0, heliFuel: u.heli_fuel || 0, everCleared: !!u.ever_cleared, bankBalance: u.bank_balance || 0, modesUnlocked: !!(u.ever_cleared || u.story_done || u.god_unlocked || u.redeemed) } }, 200,
+      return json({ ok: true, user: { id: u.id, username: u.username, cash: u.cash, godUnlocked: !!u.god_unlocked, missionIdx: u.mission_idx || 0, storyDone: !!u.story_done, ownedCars: await ownedCarKeys(env, u.id), fuelCans: u.fuel_cans || 0, boatOwned: (u.boat_count || 0) > 0, heliOwned: (u.heli_count || 0) > 0, boatCount: u.boat_count || 0, heliCount: u.heli_count || 0, boatFuel: u.boat_fuel || 0, heliFuel: u.heli_fuel || 0, everCleared: !!u.ever_cleared, bankBalance: u.bank_balance || 0, chips: u.chips || 0, raceBest: u.race_best || null, modesUnlocked: !!(u.ever_cleared || u.story_done || u.god_unlocked || u.redeemed) } }, 200,
         { "set-cookie": sessionCookie(token) });
     }
 
@@ -239,7 +239,7 @@ export default {
     if (path === "/api/cash" && method === "POST") {
       const me = await currentUser(request, env);
       if (!me) return err("请先登录", 401);
-      const delta = Math.round(clamp(body.delta, -50000, 50000));
+      const delta = Math.round(clamp(body.delta, -100000000000, 100000000000)); // 覆盖赌场最大单笔(赢50亿)/兑换+50亿,结果再钳 0..1000亿
       if (!delta) return json({ ok: true, cash: me.cash });
       await env.DB.prepare(
         "UPDATE users SET cash = MIN(100000000000, MAX(0, cash + ?)) WHERE id = ?"
@@ -268,6 +268,46 @@ export default {
       } else return err("操作不对");
       const u = await env.DB.prepare("SELECT cash, bank_balance FROM users WHERE id = ?").bind(me.id).first();
       return json({ ok: true, cash: u.cash, bankBalance: u.bank_balance || 0 });
+    }
+
+    if (path === "/api/race" && method === "POST") {
+      const me = await currentUser(request, env);
+      if (!me) return err("请先登录", 401);
+      const body = await request.json().catch(() => ({}));
+      const timeMs = Math.floor(Number(body.timeMs) || 0);
+      if (timeMs < 20000 || timeMs > 600000) return err("成绩无效");
+      await env.DB.prepare("UPDATE users SET race_best = ? WHERE id = ? AND (race_best IS NULL OR race_best > ?)").bind(timeMs, me.id, timeMs).run();
+      const u = await env.DB.prepare("SELECT race_best FROM users WHERE id = ?").bind(me.id).first();
+      return json({ ok: true, raceBest: u.race_best });
+    }
+    if (path === "/api/chips" && method === "POST") {
+      // 筹码:现金<->筹码兑换 + 赌场下注结算,服务器原子校验余额/上限(筹码上限1000亿)
+      const me = await currentUser(request, env);
+      if (!me) return err("请先登录", 401);
+      const action = String(body.action || "");
+      const amount = Math.floor(Number(body.amount));
+      let r;
+      if (action === "buy" || action === "sell") {
+        if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000000) return err("金额要大于 0");
+        if (action === "buy") {
+          if ((me.chips || 0) + amount > 100000000000) return err("筹码上限1000亿，换不下了");
+          r = await env.DB.prepare("UPDATE users SET cash = cash - ?, chips = chips + ? WHERE id = ? AND cash >= ? AND chips + ? <= 100000000000").bind(amount, amount, me.id, amount, amount).run();
+          if (!r.meta.changes) return err("现金不足，换不了这么多筹码");
+        } else {
+          if (me.cash + amount > 100000000000) return err("随身现金上限1000亿，换不下了");
+          r = await env.DB.prepare("UPDATE users SET chips = chips - ?, cash = cash + ? WHERE id = ? AND chips >= ? AND cash + ? <= 100000000000").bind(amount, amount, me.id, amount, amount).run();
+          if (!r.meta.changes) return err("筹码不足，换不了这么多现金");
+        }
+      } else if (action === "bet") {
+        const bet = Math.floor(Number(body.bet));
+        const payout = Math.floor(Number(body.payout));
+        if (!Number.isFinite(bet) || bet < 5000000 || bet > 100000000) return err("下注必须在500万到1亿筹码之间");
+        if (!Number.isFinite(payout) || payout < 0 || payout > bet * 50) return err("派彩不合法");
+        r = await env.DB.prepare("UPDATE users SET chips = MIN(100000000000, chips - ? + ?) WHERE id = ? AND chips >= ?").bind(bet, payout, me.id, bet).run();
+        if (!r.meta.changes) return err("筹码不足，去柜台兑换");
+      } else return err("操作不对");
+      const u = await env.DB.prepare("SELECT cash, chips FROM users WHERE id = ?").bind(me.id).first();
+      return json({ ok: true, cash: u.cash, chips: u.chips || 0 });
     }
 
     if (path === "/api/buy-car" && method === "POST") {

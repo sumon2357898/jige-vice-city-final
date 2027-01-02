@@ -417,7 +417,15 @@
     .phone-sec .veh-line { font-size:12.5px; color:#cbd5e1; line-height:1.55; }
     .phone-close { width:100%; margin-top:10px; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25); color:#fff; border-radius:12px; padding:9px; font-size:15px; font-weight:800; cursor:pointer; }
     #bank-msg,#bank-msg2 { min-height:18px; font-size:13px; font-weight:700; color:#fda4af; margin-top:8px; text-align:center; }
-    #interact-menu-btn { position:fixed; left:50%; bottom:118px; transform:translateX(-50%); z-index:55; display:none; background:linear-gradient(135deg,#ec4899,#f59e0b); color:#fff; border:2px solid rgba(255,255,255,.6); border-radius:99px; padding:13px 26px; font-size:17px; font-weight:900; cursor:pointer; box-shadow:0 12px 30px rgba(0,0,0,.55); pointer-events:auto; }
+    #interact-menu-btn { position:fixed; left:50%; bottom:118px; transform:translateX(-50%); z-index:64; display:none; background:linear-gradient(135deg,#ec4899,#f59e0b); color:#fff; border:2px solid rgba(255,255,255,.6); border-radius:99px; padding:15px 30px; font-size:18px; font-weight:900; cursor:pointer; box-shadow:0 12px 30px rgba(0,0,0,.55); pointer-events:auto; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+    #interact-menu-btn:active, #interact-menu-btn.tap-pressed { transform:translateX(-50%) scale(.93); filter:brightness(1.25); }
+    button { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+    button.tap-pressed { filter:brightness(1.3); transform:scale(.96); }
+    #btn-phone.tap-pressed { transform:scale(.94); }
+    .food-buy-btn:active { transform:scale(.95); filter:brightness(1.2); }
+    #elevator-hud { position:fixed; left:50%; top:16%; transform:translateX(-50%); z-index:64; display:none; background:rgba(8,10,18,.85); border:2px solid #f5c542; border-radius:16px; padding:12px 26px; text-align:center; pointer-events:none; box-shadow:0 14px 34px rgba(0,0,0,.6); }
+    #elevator-hud .el-floor { font-size:42px; font-weight:900; color:#f5c542; line-height:1.1; font-variant-numeric:tabular-nums; }
+    #elevator-hud .el-label { font-size:14px; font-weight:800; color:#e2e8f0; letter-spacing:2px; }
     .food-item { display:flex; align-items:center; justify-content:space-between; gap:10px; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.14); border-radius:14px; padding:12px 14px; margin-bottom:9px; }
     .food-buy-btn { background:linear-gradient(135deg,#22c55e,#15803d); color:#fff; border:none; border-radius:10px; padding:10px 14px; font-size:14px; font-weight:900; cursor:pointer; white-space:nowrap; }
     .food-buy-btn:disabled { background:#475569; cursor:not-allowed; }
@@ -447,15 +455,15 @@
     /* Pause menu */
     #fullmap-modal { z-index:60; background:rgba(4,6,9,.78); backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px); padding:0; align-items:stretch; justify-content:center; }
     #fullmap-card { width:min(980px,100vw); max-width:100vw; max-height:100dvh; height:100dvh; overflow-y:auto; background:linear-gradient(180deg,rgba(18,21,26,.96),rgba(10,12,16,.96)); border:none; border-left:1px solid rgba(255,255,255,.14); border-right:1px solid rgba(255,255,255,.14); border-radius:0; padding:max(14px,env(safe-area-inset-top,14px)) 18px max(16px,env(safe-area-inset-bottom,16px)); text-align:left; }
-    .pause-head { display:flex; align-items:flex-end; justify-content:space-between; gap:14px; margin-bottom:12px; }
-    .pause-title { font-family:Georgia,serif; font-style:italic; font-size:clamp(24px,4vw,38px); font-weight:800; letter-spacing:1px; text-shadow:2px 2px 0 #000; }
+    .pause-head { display:flex; align-items:flex-end; justify-content:space-between; gap:14px; margin-bottom:6px; }
+    .pause-title { font-family:Georgia,serif; font-style:italic; font-size:clamp(20px,3vw,30px); font-weight:800; letter-spacing:1px; text-shadow:2px 2px 0 #000; }
     .pause-sub { color:#aeb6bf; font-size:12px; letter-spacing:2px; margin-top:2px; }
     #btn-close-map { width:auto; padding:9px 16px; border-radius:3px; background:#e8ebee; color:#111; font-weight:900; }
-    .pause-tabs { display:flex; gap:2px; flex-wrap:wrap; border-bottom:2px solid rgba(255,255,255,.75); margin-bottom:14px; }
+    .pause-tabs { display:flex; gap:2px; flex-wrap:wrap; border-bottom:2px solid rgba(255,255,255,.75); margin-bottom:8px; }
     .pause-tab { appearance:none; border:none; background:rgba(255,255,255,.08); color:#c8ced6; padding:10px 15px; font-size:13px; font-weight:900; letter-spacing:1.5px; cursor:pointer; }
     .pause-tab.active { background:#f2f4f6; color:#111; }
     .pause-panel { display:none; } .pause-panel.active { display:block; }
-    #fullmap-canvas { width:min(94vw,74dvh,640px); height:min(94vw,74dvh,640px); margin:0 auto; border-radius:2px; border:2px solid rgba(255,255,255,.55); background:#22262c; cursor:crosshair; touch-action:manipulation; }
+    #fullmap-canvas { display:block; width:min(97vw,calc(100dvh - 158px),1020px); height:min(97vw,calc(100dvh - 158px),1020px); margin:0 auto; border-radius:2px; border:2px solid rgba(255,255,255,.55); background:#22262c; cursor:crosshair; touch-action:manipulation; }
     .map-legend { justify-content:flex-start; margin:10px 0 6px; color:#d5dbe2; }
     .pause-note { color:#9aa4af; font-size:12px; line-height:1.6; }
     .pause-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; }
@@ -465,8 +473,8 @@
     .pause-box ul { list-style:none; } .pause-box li { display:flex; justify-content:space-between; gap:16px; border-bottom:1px solid rgba(255,255,255,.08); padding:4px 0; }
     .pause-action { width:100%; margin-top:10px; padding:11px 14px; border:none; border-radius:3px; background:#e8ebee; color:#111; font-size:14px; font-weight:900; cursor:pointer; text-align:left; }
     .pause-action.secondary { background:rgba(255,255,255,.12); color:#fff; }
-    .pause-actions-row { display:flex; gap:10px; margin-bottom:14px; }
-    .pause-actions-row .pause-action { flex:1; margin-top:0; text-align:center; padding:13px 10px; font-size:15px; border-radius:10px; }
+    .pause-actions-row { display:flex; gap:10px; margin-bottom:8px; }
+    .pause-actions-row .pause-action { flex:1; margin-top:0; text-align:center; padding:9px 10px; font-size:15px; border-radius:10px; }
     #btn-unstuck { background:linear-gradient(120deg,#ec4899,#a21caf); color:#fff; box-shadow:0 4px 16px rgba(236,72,153,.45); }
     #btn-back-menu { background:linear-gradient(120deg,#0284c7,#2563eb); color:#fff; box-shadow:0 4px 16px rgba(2,132,199,.45); }
     .pause-actions-row .pause-action:active { transform:scale(.97); }
@@ -485,7 +493,7 @@
       #district-banner { bottom:296px; right:12px; font-size:21px; max-width:62vw; }
       #vehicle-hud { right:12px; bottom:12px; } #speed-val{font-size:20px} #car-name-label{font-size:16px}
       #fullmap-card { padding-left:12px;padding-right:12px; } .pause-tab{padding:9px 10px;font-size:12px}
-      #fullmap-canvas { width:min(94vw,58dvh);height:min(94vw,58dvh); }
+      #fullmap-canvas { width:min(97vw,calc(100dvh - 148px));height:min(97vw,calc(100dvh - 148px)); }
     }
   
     /* ===== 新开始页:图一注册/登录 -> 图二模式选择(热区盖图内按钮) ===== */
@@ -530,7 +538,7 @@
   </div>
 
   <div id="hud">
-    <div id="toast-area"></div>
+    <div id="toast-area"></div><div id="job-banner" style="display:none;position:fixed;top:max(64px,env(safe-area-inset-top,64px));left:50%;transform:translateX(-50%);z-index:57;background:rgba(8,10,14,.72);border:2px solid #f5c542;border-radius:12px;color:#fff;font-weight:900;font-size:15px;padding:8px 16px;pointer-events:none;text-align:center;max-width:92vw;"></div>
     <button id="btn-pause" class="hud-interactive" title="暫停選單 (Esc / P)" aria-label="暫停選單">❚❚</button>
 
     <div id="status-panel" class="hud-interactive">
@@ -563,6 +571,7 @@
     <div id="heal-float">+75</div>
     <div id="rob-float">+$100</div>
     <button id="interact-menu-btn" type="button">🍜 點餐</button>
+    <div id="elevator-hud"><div class="el-label">🛗 信義財經中心電梯</div><div class="el-floor" id="elevator-floor">1F</div><div class="el-label" id="elevator-dir">▲ 上樓頂</div></div>
 
     <div id="minimap-wrap" class="hud-interactive" title="點擊打開全城地圖 (M)">
       <canvas id="minimap-canvas" width="150" height="150"></canvas>
@@ -650,6 +659,7 @@
           <div class="menu-account-name">👤 <span id="account-name"></span></div>
           <div style="font-size:14px; color:#86efac; font-weight:800; margin-bottom:6px;">💵 现金 $<span id="account-cash">500</span><span id="account-god" style="color:#fde68a; font-size:12px; margin-left:8px;"></span></div>
           <div style="font-size:14px; color:#f5c542; font-weight:800; margin-bottom:10px;">🏦 银行余额 $<span id="account-bank">0</span><span style="color:#94a3b8; font-size:11px; margin-left:8px;">现金/存款上限各1000亿</span></div>
+          <div style="font-size:14px; color:#fbbf24; font-weight:800; margin-bottom:10px;">🎰 赌场筹码 <span id="account-chips">0</span></div>
           <div class="home-redeem-box">
             <div style="font-size:11px; color:#fde68a; font-weight:700; margin-bottom:6px;">🎁 兑换码 / REDEEM CODE</div>
             <div class="home-redeem-row">
@@ -722,13 +732,13 @@
         <button class="pause-tab" data-tab="display">DISPLAY 顯示</button>
       </div>
       <section class="pause-panel active" data-panel="map">
-        <canvas id="fullmap-canvas" width="640" height="640" title="點擊地圖設定導航標記"></canvas>
+        <canvas id="fullmap-canvas" width="1100" height="1100" title="點擊地圖設定導航標記"></canvas>
         <div class="map-legend">
           <span><i class="legend-dot" style="background:#fff;"></i>玩家</span>
           <span><i class="legend-dot" style="background:#f5c542;"></i>任務</span>
           <span><i class="legend-dot" style="background:#c084fc;"></i>導航標記</span>
           <span><i class="legend-dot" style="background:#4ade80;"></i>商店</span>
-          <span><i class="legend-dot" style="background:#38bdf8;"></i>警署</span>
+          <span><i class="legend-dot" style="background:#f5c542;"></i>銀行/場所</span>
           <span><i class="legend-dot" style="background:#2f7d43;"></i>中央公園</span>
           <span><i class="legend-dot" style="background:#ef4444;"></i>警察</span>
         </div>
@@ -801,6 +811,18 @@
         <button id="btn-bank-withdraw">⬆ 取錢</button>
       </div>
       <div id="bank-msg"></div>
+      <div class="phone-sec"><h4>💼 賺錢玩法（自由/聯機）</h4>
+        <div class="veh-line" id="job-status">送貨/出租/賽車，努力幾小時能買中檔車</div>
+        <div class="bank-actions" style="margin-top:6px;">
+          <button id="btn-job-delivery">📦 接送貨單</button>
+          <button id="btn-job-taxi">🚕 開出租</button>
+        </div>
+        <div class="bank-actions" style="margin-top:6px;">
+          <button id="btn-job-race">🏁 賽車（報名$50,000）</button>
+          <button id="btn-job-cancel">✖ 取消任務</button>
+        </div>
+        <div class="veh-line" id="race-best">🏆 賽車最佳成績：—</div>
+      </div>
       <div class="phone-sec"><h4>🚗 車輛信息</h4><div class="veh-line" id="phone-cars">—</div></div>
       <div class="phone-sec"><h4>⛵ 船信息</h4><div class="veh-line" id="phone-boats">—</div></div>
       <div class="phone-sec"><h4>🚁 飛機信息</h4><div class="veh-line" id="phone-helis">—</div></div>
@@ -1717,6 +1739,8 @@
       }
       if (x >= 241 && x <= 251 && z >= 18 && z <= 36) return 0.8;  // 島上小碼頭
       if (x >= 106 && x <= 134 && z >= 15 && z <= 39) return 0.8;  // 碼頭棧橋
+      for (const pz2 of [4, -12, 52, -28, 68, -44, 84, -60, -76])
+        if (Math.hypot(x - 116, z - pz2) < 5.5) return 0.55; // 大陸停機坪(海灘直升機場)
       if (x >= 62 && x <= 100 && z >= 8 && z <= 46) return 0.3;    // 車庫地板
       if (x >= 108 && x <= 124) return 0.3;                        // 海岸沙灘
       return 0;
@@ -1943,7 +1967,9 @@
       joyVec: { x: 0, y: 0 },
       touchFiring: false,
       gameTimeMinutes: 480, // 08:00 start; real 1s = game 1min
-      contentLocked: false // 劇情未通關:銀行/手機/新建築/龍蝦牛排不出現
+      contentLocked: false, // 劇情未通關:銀行/手機/新建築/龍蝦牛排不出現
+      elevator: null, // 電梯乘坐狀態機 {dir,phase,t,route,...}
+      hotelCard: null // 酒店房卡 {tier,name,roomNo,floor,price}
     };
 
     window.__gameState = state;
@@ -1967,6 +1993,8 @@
     const enterables = [];    // 可進入大樓 {name, door:{x,z}, inside:{x,z}, exit:{x,z}}
     const venueGroups = {};   // 劇情門控:新建築組/普通建築組切換顯隱
     window.__venueGroups = venueGroups;
+    const elevatorRig = { lobbyDoors: [], roofDoors: [], lobbyDoorCollider: null, roofDoorCollider: null, lobbyLamp: null, roofLamp: null, doors: {}, doorColliders: {}, lamps: {} };
+    window.__elevatorRig = elevatorRig;
     const cars = [];          // vehicle objects
     const npcs = [];          // pedestrian & police objects
     const bullets = [];       // visual tracer lines
@@ -2284,7 +2312,9 @@
       const g = c.getContext('2d');
       g.fillStyle = '#12061f'; g.fillRect(0, 0, 1024, 192);
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.font = '900 96px "PingFang SC","Microsoft YaHei",sans-serif';
+      let fs = 96;
+      g.font = '900 ' + fs + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+      while (g.measureText(text).width > 940 && fs > 40) { fs -= 6; g.font = '900 ' + fs + 'px "PingFang SC","Microsoft YaHei",sans-serif'; }
       g.shadowColor = color; g.shadowBlur = 34; g.fillStyle = '#ffffff';
       g.fillText(text, 512, 100);
       g.shadowBlur = 0; g.strokeStyle = color; g.lineWidth = 6;
@@ -2358,6 +2388,22 @@
       isleSign.position.set(250, 6, 27); isleSign.rotation.y = -Math.PI / 2;
       scene.add(isleSign);
       minimapBuildings.push({ x: ISLAND.x, z: ISLAND.z, w: 76, d: 80, color: '#2f6b3e' });
+      // 大陸停機坪:海灘直升機場9個地面位(第10台起停大陸,Ji定:島9+大陸9)
+      const mPadMat = new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.9 });
+      for (const pz2 of [4, -12, 52, -28, 68, -44, 84, -60, -76]) {
+        const slab = box(12.5, 0.28, 13.5, vMat(0x3f4750, 0.95), 116, 0.3, pz2); slab.castShadow = false;
+        const p3 = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5.5, 0.3, 24), mPadMat);
+        p3.position.set(116, 0.42, pz2); p3.receiveShadow = true; scene.add(p3);
+        const r3 = new THREE.Mesh(new THREE.RingGeometry(4.3, 4.9, 24),
+          new THREE.MeshBasicMaterial({ color: 0xf5c542, side: THREE.DoubleSide }));
+        r3.rotation.x = -Math.PI / 2; r3.position.set(116, 0.59, pz2); scene.add(r3);
+        // H 標記
+        const hMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        for (const ox of [-1.1, 1.1]) { const bar = box(0.55, 0.04, 3.4, hMat, 116 + ox, 0.59, pz2); bar.castShadow = false; }
+        const cross = box(2.2, 0.04, 0.55, hMat, 116, 0.59, pz2); cross.castShadow = false;
+      }
+      const mSign = makeNeonSign('🚁 大陸停機坪', '#f472b6', 14);
+      mSign.position.set(109, 5.2, 4); mSign.rotation.y = -Math.PI / 2; scene.add(mSign);
     }
 
 
@@ -2420,7 +2466,7 @@
     }
     function addInteriorNPC(x, z, shirt, pants, faceYaw, seated) {
       const res = buildHumanoid(shirt, pants, false);
-      res.group.position.set(x, seated ? -0.42 : 0, z);
+      res.group.position.set(x, terrainHeightAt(x, z) + (seated ? -0.42 : 0), z); // 島面0.8/碼頭0.8,舊版一律0導致小島NPC陷地半截
       res.group.rotation.y = faceYaw;
       scene.add(res.group);
       interiorNPCs.push({ group: res.group, baseY: res.group.position.y, phase: Math.random() * 6.28, armL: res.armL, armR: res.armR });
@@ -2429,12 +2475,12 @@
     function addPlant(x, z, s2) {
       const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.34 * s2, 0.26 * s2, 0.55 * s2, 10),
         new THREE.MeshStandardMaterial({ color: 0x9a4a2f, roughness: 0.9 }));
-      pot.position.set(x, 0.28 * s2, z); scene.add(pot);
+      const gy = terrainHeightAt(x, z); pot.position.set(x, gy + 0.28 * s2, z); scene.add(pot);
       const leafMat = new THREE.MeshStandardMaterial({ color: 0x2e8b57, roughness: 0.9 });
       for (let i = 0; i < 5; i++) {
         const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.24 * s2, 1.15 * s2, 7), leafMat);
         const a = i / 5 * Math.PI * 2;
-        leaf.position.set(x + Math.cos(a) * 0.2 * s2, 0.95 * s2, z + Math.sin(a) * 0.2 * s2);
+        leaf.position.set(x + Math.cos(a) * 0.2 * s2, gy + 0.95 * s2, z + Math.sin(a) * 0.2 * s2);
         leaf.rotation.set(Math.sin(a) * 0.45, 0, Math.cos(a) * 0.45);
         scene.add(leaf);
       }
@@ -2472,8 +2518,11 @@
       // 金色招牌
       const sign = makeNeonSign('🏦 銀行 BANK', '#f5c542', 17);
       sign.position.set(cx, 15.3, cz + 10.3); scene.add(sign);
+      const signBack = makeNeonSign('🏦 銀行 BANK', '#f5c542', 17);
+      signBack.position.set(cx, 15.3, cz - 10.3); signBack.rotation.y = Math.PI; scene.add(signBack);
       const sign2 = makeNeonSign('霁哥銀行', '#ffd700', 9);
-      sign2.position.set(cx, 8.6, cz + 12.35); scene.add(sign2);
+      box(9.6, 2.1, 0.25, stoneDark, cx, 8.6, cz + 14.62); // 招牌背板(柱前)
+      sign2.position.set(cx, 8.6, cz + 14.78); scene.add(sign2); // 移到石柱前面完整露出(舊版被柱子擋字)
       colliders.push({ minX: cx - 15, maxX: cx + 15, minZ: cz - 12, maxZ: cz + 12.2, h: 14 });
       roofs.push({ minX: cx - 15.5, maxX: cx + 15.5, minZ: cz - 12.5, maxZ: cz + 12.5, y: 14.35 });
       minimapBuildings.push({ x: cx, z: cz, w: 30, d: 24, color: '#b45309' });
@@ -2498,12 +2547,12 @@
         const t = i / (n - 1) - 0.5;
         const px = x + Math.cos(ry || 0) * len * t, pz = z - Math.sin(ry || 0) * len * t;
         const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 1.05, 10), gold);
-        post.position.set(px, 0.55, pz); scene.add(post);
+        post.position.set(px, terrainHeightAt(px, pz) + 0.55, pz); scene.add(post);
         const ball = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), gold);
-        ball.position.set(px, 1.15, pz); scene.add(ball);
+        ball.position.set(px, terrainHeightAt(px, pz) + 1.15, pz); scene.add(ball);
       }
       const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, len, 8), vMat(0xb91c1c, 0.95));
-      rope.rotation.z = Math.PI / 2; rope.rotation.y = ry || 0; rope.position.set(x, 0.95, z); scene.add(rope);
+      rope.rotation.z = Math.PI / 2; rope.rotation.y = ry || 0; rope.position.set(x, terrainHeightAt(x, z) + 0.95, z); scene.add(rope);
     }
     function windowGrid(cx, cz, w, floors, cols, faceZ, color) {
       const winMat = new THREE.MeshBasicMaterial({ color });
@@ -2528,6 +2577,8 @@
       neonStrip(18.5, 0xa855f7, cx + 15.25, 11.6, cz, Math.PI / 2);
       const sign = makeNeonSign('🍸 夜總會 CLUB', '#ff2e88', 19);
       sign.position.set(cx, 14.1, cz + 7.7); scene.add(sign);
+      const signBack = makeNeonSign('🍸 夜總會 CLUB', '#ff2e88', 19);
+      signBack.position.set(cx, 14.1, cz - 7.7); signBack.rotation.y = Math.PI; scene.add(signBack);
       const sign2 = makeNeonSign('霁哥夜總會', '#e879f9', 10);
       sign2.position.set(cx, 8.3, cz + 9.3); scene.add(sign2);
       // 玻璃門+門廊燈柱
@@ -2565,6 +2616,8 @@
       windowGrid(cx, cz, 20, 10, 6, cz + 10.08, 0xffd9a0);
       const sign = makeNeonSign('🏨 霁哥大酒店', '#f5c542', 17);
       sign.position.set(cx, 36.5, cz + 7.7); scene.add(sign);
+      const signBack = makeNeonSign('🏨 霁哥大酒店', '#f5c542', 17); // 北面正字(舊版背面看是鏡像字)
+      signBack.position.set(cx, 36.5, cz - 7.7); signBack.rotation.y = Math.PI; scene.add(signBack);
       const sign2 = makeNeonSign('JIGE HOTEL', '#ffd700', 9);
       sign2.position.set(cx, 6.4, cz + 10.3); scene.add(sign2);
       // 門廊:頂棚+金柱+紅毯+台階
@@ -2598,7 +2651,18 @@
       const glass = vMat(0x155e8a, 0.12, 0.65, 0x0c2d4d), steel = vMat(0x94a3b8, 0.35, 0.8), stone = vMat(0xd6cfc0, 0.8);
       box(14, 31, 28, glass, cx, 15.75, cz);
       box(15, 1.0, 29, steel, cx, 31.6, cz);
-      box(11, 1.8, 22, vMat(0x1e3a5f, 0.4, 0.5), cx, 32.9, cz);
+      // 樓頂地面=32.05 與支撐高度一致(舊版11x22x1.8凸起盒頂33.8,玩家/接頭人/電梯間全埋在裡面只露頭)
+      box(13.4, 0.24, 27.4, vMat(0x475569, 0.85), cx, 31.93, cz).castShadow = false;
+      // 女兒牆(矮圍邊,不擋跳傘)+空調機組(避開降落點/接頭人/電梯間,帶碰撞)
+      box(13.4, 0.55, 0.28, steel, cx, 32.32, cz - 13.55).castShadow = false;
+      box(13.4, 0.55, 0.28, steel, cx, 32.32, cz + 13.55).castShadow = false;
+      box(0.28, 0.55, 27.4, steel, cx - 6.55, 32.32, cz).castShadow = false;
+      box(0.28, 0.55, 27.4, steel, cx + 6.55, 32.32, cz).castShadow = false;
+      for (const [ox, oz] of [[-4.6, 9.5], [-4.6, 5.5], [4.8, 10.5]]) {
+        box(2.6, 1.25, 2.2, vMat(0x94a3b8, 0.6, 0.4), cx + ox, 32.68, cz + oz);
+        box(2.2, 0.16, 1.8, vMat(0x334155, 0.7), cx + ox, 33.38, cz + oz).castShadow = false;
+        colliders.push({ minX: cx + ox - 1.35, maxX: cx + ox + 1.35, minZ: cz + oz - 1.15, maxZ: cz + oz + 1.15, h: 33.45 });
+      }
       box(14.6, 3.6, 28.6, stone, cx, 1.8, cz); // 石材裙樓
       // 幕牆豎框+橫框(南/東/西三面)
       for (let i = 0; i <= 6; i++) {
@@ -2610,6 +2674,8 @@
       windowGrid(cx, cz, 12, 8, 5, cz + 14.16, 0xbfe9ff);
       const sign = makeNeonSign('信義財經中心', '#7dd3fc', 13);
       sign.position.set(cx, 29.6, cz + 14.35); scene.add(sign);
+      const signBack = makeNeonSign('信義財經中心', '#7dd3fc', 13);
+      signBack.position.set(cx, 29.6, cz - 14.35); signBack.rotation.y = Math.PI; scene.add(signBack);
       const sign2 = makeNeonSign('FINANCE CENTER', '#38bdf8', 8);
       sign2.position.set(cx, 5.6, cz + 14.45); scene.add(sign2);
       // 入口雨棚+台階+旗杆+保安
@@ -2629,6 +2695,38 @@
       addInteriorNPC(cx - 3.2, cz + 15.6, 0x111827, 0x111827, 0, false);
       addInteriorNPC(cx + 3.2, cz + 15.6, 0x111827, 0x111827, 0, false);
       addPlant(cx - 5.6, cz + 15.4, 1.2); addPlant(cx + 5.6, cz + 15.4, 1.2);
+      // 樓頂電梯間(東北角,不擋劇情接頭人 cx+4.5,cz 與降落點 cx,cz):門朝西,出門即樓頂地面
+      {
+        const hx = cx + 4.0, hz = cz - 9.0, ry = 32.05; // 電梯間中心 (77,-90)
+        const hutWall = vMat(0x1e3a5f, 0.5, 0.4), hutTrim = vMat(0xf5c542, 0.3, 0.75);
+        box(0.3, 3.5, 4.6, hutWall, hx + 2.15, ry + 1.75, hz);                    // 東牆(轎廂背牆)
+        box(4.6, 3.5, 0.3, hutWall, hx, ry + 1.75, hz - 2.15);                    // 北牆
+        box(4.6, 3.5, 0.3, hutWall, hx, ry + 1.75, hz + 2.15);                    // 南牆
+        box(0.3, 3.5, 1.25, hutWall, hx - 2.15, ry + 1.75, hz - 1.72);            // 西牆北段(門洞旁)
+        box(0.3, 3.5, 1.25, hutWall, hx - 2.15, ry + 1.75, hz + 1.72);            // 西牆南段
+        box(0.34, 0.55, 2.3, hutTrim, hx - 2.15, ry + 3.28, hz);                  // 門楣
+        box(5.4, 0.4, 5.4, steel, hx, ry + 3.7, hz);                              // 電梯間屋頂
+        box(4.3, 0.1, 4.3, vMat(0x334155, 0.7), hx, ry + 0.05, hz).castShadow = false; // 轎廂地板
+        box(0.12, 2.6, 3.9, vMat(0xf5c542, 0.35, 0.7), hx + 1.92, ry + 1.55, hz); // 轎廂金色背板
+        box(4.0, 0.14, 4.0, vMat(0xfff7d6, 0.4, 0, 0xffedb0), hx, ry + 3.42, hz).castShadow = false; // 轎廂頂燈
+        const hutSign = makeNeonSign('🛗 電梯', '#7dd3fc', 3.4);
+        hutSign.position.set(hx - 2.38, ry + 2.95, hz); hutSign.rotation.y = -Math.PI / 2; scene.add(hutSign);
+        elevatorRig.roofDoors = [-1, 1].map(side => {
+          const d = box(0.16, 3.05, 1.12, vMat(0xf5c542, 0.28, 0.8), hx - 2.15, ry + 1.53, hz + side * 0.57);
+          d.userData.side = side; d.userData.closedZ = hz + side * 0.57; d.userData.openZ = hz + side * 1.62;
+          return d;
+        });
+        const rl = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        rl.position.set(hx - 2.42, ry + 3.45, hz); scene.add(rl); elevatorRig.roofLamp = rl;
+        colliders.push({ minX: hx + 1.95, maxX: hx + 2.35, minZ: hz - 2.3, maxZ: hz + 2.3, h: ry + 3.5 });
+        colliders.push({ minX: hx - 2.3, maxX: hx + 2.3, minZ: hz - 2.35, maxZ: hz - 1.95, h: ry + 3.5 });
+        colliders.push({ minX: hx - 2.3, maxX: hx + 2.3, minZ: hz + 1.95, maxZ: hz + 2.35, h: ry + 3.5 });
+        colliders.push({ minX: hx - 2.35, maxX: hx - 1.95, minZ: hz - 2.35, maxZ: hz - 1.05, h: ry + 3.5 });
+        colliders.push({ minX: hx - 2.35, maxX: hx - 1.95, minZ: hz + 1.05, maxZ: hz + 2.35, h: ry + 3.5 });
+        elevatorRig.roofDoorCollider = { minX: hx - 2.4, maxX: hx - 1.9, minZ: hz - 1.15, maxZ: hz + 1.15, h: ry + 3.2 };
+        colliders.push(elevatorRig.roofDoorCollider);
+        roofs.push({ minX: hx - 2.7, maxX: hx + 2.7, minZ: hz - 2.7, maxZ: hz + 2.7, y: ry + 3.9 });
+      }
       colliders.push({ minX: cx - 7, maxX: cx + 7, minZ: cz - 14, maxZ: cz + 14.3, h: 31 });
       roofs.push({ minX: cx - 6.7, maxX: cx + 6.7, minZ: cz - 13.7, maxZ: cz + 13.7, y: 32.05 }); // 與劇情樓頂降落一致
       minimapBuildings.push({ x: cx, z: cz, w: 14, d: 28, color: '#155e8a' });
@@ -2646,6 +2744,8 @@
       box(13, 0.35, 2.6, wood, cx, 5.6, cz + 7.0);        // 陽台
       const sign = makeNeonSign('🏝️ 海島別墅', '#4ade80', 10);
       sign.position.set(cx, 9.0, cz + 6.35); scene.add(sign);
+      const signBack = makeNeonSign('🏝️ 海島別墅', '#4ade80', 10);
+      signBack.position.set(cx, 9.0, cz - 6.35); signBack.rotation.y = Math.PI; scene.add(signBack);
       // 泳池(西側)+躺椅+遮陽傘
       const poolX = cx - 13, poolZ = cz;
       box(8.6, 0.7, 10.6, vMat(0xe7e5e4, 0.9), poolX, 0.85, poolZ).castShadow = false;
@@ -2680,6 +2780,8 @@
       box(2.4, 3.4, 0.3, vMat(0x1e293b, 0.5, 0.4), cx + 3.9, 2.5, cz + 6.12);
       const sign = makeNeonSign('📦 島上倉庫', '#f59e0b', 10);
       sign.position.set(cx, 8.6, cz + 6.35); scene.add(sign);
+      const signBack = makeNeonSign('📦 島上倉庫', '#f59e0b', 10);
+      signBack.position.set(cx, 8.6, cz - 6.35); signBack.rotation.y = Math.PI; scene.add(signBack);
       // 集裝箱+木箱+油桶
       const cont = box(5.2, 2.5, 2.4, vMat(0x0e7490, 0.65, 0.3), cx + 8.2, 2.05, cz + 7.6);
       box(5.2, 2.5, 2.4, vMat(0xb45309, 0.65, 0.3), cx + 8.2, 4.55, cz + 7.6);
@@ -2722,6 +2824,8 @@
       neonStrip(12.5, 0xff2e88, cx, 4.1, cz + 7.25);
       const sign = makeNeonSign('🎰 賭場 CASINO', '#ffd700', 13);
       sign.position.set(cx, 13.8, cz + 5.7); scene.add(sign);
+      const signBack = makeNeonSign('🎰 賭場 CASINO', '#ffd700', 13);
+      signBack.position.set(cx, 13.8, cz - 5.7); signBack.rotation.y = Math.PI; scene.add(signBack);
       const sign2 = makeNeonSign('霁哥賭場', '#f5c542', 8);
       sign2.position.set(cx, 8.6, cz + 7.3); scene.add(sign2);
       box(5, 4.2, 0.3, vMat(0x1c0a0a, 0.2, 0.5, 0x7f1d1d), cx, 2.9, cz + 7.1);
@@ -3138,6 +3242,129 @@
       light2.position.set(ix - 8, 3.6, iz - 4); scene.add(light2); (def.lights = def.lights || []).push(light2);
     }
 
+
+    // 通用電梯轎廂(門朝西):酒店大堂/客房樓層共用,金門滑開關閉
+    function buildElevatorCab(key, cx, cz) {
+      const cabWall = vMat(0x8a6d2f, 0.4, 0.65), cabTrim = vMat(0xf5c542, 0.28, 0.8);
+      box(2.5, 0.12, 3.5, vMat(0x1e293b, 0.6), cx, 0.06, cz).castShadow = false;
+      box(0.2, 3.7, 3.5, cabWall, cx + 1.15, 1.85, cz);
+      box(0.12, 2.7, 3.1, vMat(0xf5c542, 0.3, 0.75), cx + 1.0, 1.65, cz);
+      box(2.5, 3.7, 0.2, cabWall, cx, 1.85, cz - 1.72);
+      box(2.5, 3.7, 0.2, cabWall, cx, 1.85, cz + 1.72);
+      box(2.5, 0.18, 3.5, vMat(0xfff7d6, 0.4, 0, 0xffedb0), cx, 3.68, cz).castShadow = false;
+      box(0.3, 3.9, 1.5, vMat(0xf7efdc, 0.85), cx - 1.2, 1.95, cz - 2.45);
+      box(0.3, 3.9, 1.5, vMat(0xf7efdc, 0.85), cx - 1.2, 1.95, cz + 2.45);
+      box(0.36, 0.6, 2.6, cabTrim, cx - 1.2, 3.62, cz);
+      box(0.1, 0.09, 3.0, vMat(0x94a3b8, 0.35, 0.8), cx + 0.85, 1.05, cz);
+      elevatorRig.doors[key] = [-1, 1].map(side => {
+        const d = box(0.16, 3.35, 1.28, cabTrim, cx - 1.2, 1.68, cz + side * 0.65);
+        d.userData.side = side; d.userData.closedZ = cz + side * 0.65; d.userData.openZ = cz + side * 1.95;
+        return d;
+      });
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      lamp.position.set(cx - 1.42, 4.18, cz); scene.add(lamp); elevatorRig.lamps[key] = lamp;
+      colliders.push({ minX: cx + 1.0, maxX: cx + 1.3, minZ: cz - 1.85, maxZ: cz + 1.85, h: 3.8 });
+      colliders.push({ minX: cx - 1.3, maxX: cx + 1.3, minZ: cz - 1.88, maxZ: cz - 1.55, h: 3.8 });
+      colliders.push({ minX: cx - 1.3, maxX: cx + 1.3, minZ: cz + 1.55, maxZ: cz + 1.88, h: 3.8 });
+      colliders.push({ minX: cx - 1.4, maxX: cx - 1.0, minZ: cz - 3.25, maxZ: cz - 1.65, h: 3.9 });
+      colliders.push({ minX: cx - 1.4, maxX: cx - 1.0, minZ: cz + 1.65, maxZ: cz + 3.25, h: 3.9 });
+      const dc = { minX: cx - 1.42, maxX: cx - 0.98, minZ: cz - 1.35, maxZ: cz + 1.35, h: 3.5 };
+      colliders.push(dc); elevatorRig.doorColliders[key] = dc;
+      return { x: cx, y: 0, z: cz };
+    }
+    const HOTEL_ROOMS = [
+      { tier: 'standard', name: '標準間', roomNo: '608', floor: 6, price: 2000, ix: -340, iz: 640, W: 16, D: 12, accent: 0x38bdf8, wall: 0xe8f1f8, floorTex: ['diamond', '#dbe7f3', '#155e8a'] },
+      { tier: 'deluxe', name: '豪華套房', roomNo: '1208', floor: 12, price: 8000, ix: -340, iz: 685, W: 20, D: 14, accent: 0xf59e0b, wall: 0xf7efdc, floorTex: ['marble', '#f3ead2', '#b45309'] },
+      { tier: 'president', name: '總統套房', roomNo: '1808', floor: 18, price: 20000, ix: -340, iz: 735, W: 26, D: 16, accent: 0xec4899, wall: 0xfdf2f8, floorTex: ['checker', '#3b1030', '#f5c542'] }
+    ];
+    window.__hotelRooms = HOTEL_ROOMS;
+    function buildHotelRoom(hotelDef, room) {
+      const ix = room.ix, iz = room.iz, W = room.W, D = room.D, H = 4.6;
+      const def = { name: '霁哥大酒店 · ' + room.name + ' ' + room.roomNo, kind: 'hotel-room', inside: { x: ix, z: iz } };
+      room.def = def;
+      (hotelDef.lightNames = hotelDef.lightNames || []).push(def.name);
+      const ft = patternTexture(room.floorTex[0], room.floorTex[1], room.floorTex[2]);
+      ft.repeat.set(W / 4, D / 4);
+      box(W + 0.6, 0.3, D + 0.6, new THREE.MeshStandardMaterial({ map: ft, roughness: 0.55 }), ix, -0.15, iz).castShadow = false;
+      const wallMat = new THREE.MeshStandardMaterial({ color: room.wall, roughness: 0.95 });
+      box(W + 0.6, H, 0.5, wallMat, ix, H / 2, iz - D / 2 - 0.25);
+      box(W + 0.6, H, 0.5, wallMat, ix, H / 2, iz + D / 2 + 0.25);
+      box(0.5, H, D + 0.6, wallMat, ix - W / 2 - 0.25, H / 2, iz);
+      box(0.5, H, D + 0.6, wallMat, ix + W / 2 + 0.25, H / 2, iz);
+      colliders.push({ minX: ix - W / 2 - 0.5, maxX: ix + W / 2 + 0.5, minZ: iz - D / 2 - 0.5, maxZ: iz - D / 2, h: H });
+      colliders.push({ minX: ix - W / 2 - 0.5, maxX: ix + W / 2 + 0.5, minZ: iz + D / 2, maxZ: iz + D / 2 + 0.5, h: H });
+      colliders.push({ minX: ix - W / 2 - 0.5, maxX: ix - W / 2, minZ: iz - D / 2 - 0.5, maxZ: iz + D / 2 + 0.5, h: H });
+      colliders.push({ minX: ix + W / 2, maxX: ix + W / 2 + 0.5, minZ: iz - D / 2 - 0.5, maxZ: iz + D / 2 + 0.5, h: H });
+      const accent = vMat(room.accent, 0.5), wood = vMat(0x6b4423, 0.65), white = vMat(0xffffff, 0.85), gold = vMat(0xf5c542, 0.3, 0.75);
+      // 落地窗(西牆)+窗外夜景海報+窗簾
+      const win = posterMesh(['🌃 龍城夜景', room.floor + 'F · ' + room.roomNo], '#0b1e3a', '#7dd3fc', Math.min(9, W * 0.42), 3.1);
+      win.position.set(ix - W / 2 + 0.06, 2.35, iz - 1); win.rotation.y = Math.PI / 2; scene.add(win);
+      box(0.18, 3.6, 0.7, accent, ix - W / 2 + 0.35, 2.1, iz - 1 - Math.min(4.8, W * 0.23));
+      box(0.18, 3.6, 0.7, accent, ix - W / 2 + 0.35, 2.1, iz - 1 + Math.min(4.8, W * 0.23));
+      // 大床(北側):床架/床墊/被子/枕頭/床頭櫃+檯燈
+      const bedX = ix - W / 4, bedZ = iz - D / 2 + 2.6, bedW = room.tier === 'president' ? 3.4 : room.tier === 'deluxe' ? 2.9 : 2.4;
+      box(bedW + 0.3, 0.55, 4.3, wood, bedX, 0.32, bedZ);
+      box(bedW, 0.42, 4.0, white, bedX, 0.78, bedZ);
+      box(bedW - 0.15, 0.2, 2.7, accent, bedX, 0.98, bedZ + 0.55);
+      box(bedW + 0.3, 1.7, 0.28, wood, bedX, 1.15, bedZ - 2.15);
+      box(0.95, 0.24, 0.62, white, bedX - bedW / 4, 1.06, bedZ - 1.55);
+      box(0.95, 0.24, 0.62, white, bedX + bedW / 4, 1.06, bedZ - 1.55);
+      colliders.push({ minX: bedX - bedW / 2 - 0.2, maxX: bedX + bedW / 2 + 0.2, minZ: bedZ - 2.3, maxZ: bedZ + 2.2, h: 1.05 });
+      for (const sgn of [-1, 1]) {
+        box(0.8, 0.75, 0.8, wood, bedX + sgn * (bedW / 2 + 0.75), 0.4, bedZ - 1.8);
+        const shade = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.5, 12), vMat(0xffe9a8, 0.6, 0, 0xffd166));
+        shade.position.set(bedX + sgn * (bedW / 2 + 0.75), 1.25, bedZ - 1.8); scene.add(shade);
+      }
+      interiorSpots.push({ kind: 'hotel-bed', def, room, x: bedX, z: bedZ + 3.1, label: '🛏️ 上床睡覺（睡到明早08:00回滿血）' });
+      // 電視牆(南)+電視櫃
+      box(3.6, 0.65, 0.7, wood, bedX, 0.35, iz + D / 2 - 0.75);
+      box(3.3, 1.85, 0.14, vMat(0x0b1220, 0.3, 0.4), bedX, 1.95, iz + D / 2 - 0.35);
+      box(3.05, 1.62, 0.06, new THREE.MeshBasicMaterial({ color: room.accent }), bedX, 1.95, iz + D / 2 - 0.44).castShadow = false;
+      interiorSpots.push({ kind: 'talk', def, x: bedX, z: iz + D / 2 - 2.2, label: '📺 看電視',
+        title: '📺 客房電視', line: '正在播龍城新聞：「霁哥罪惡城市人氣爆棚，夜總會和賭場通宵排隊！」' });
+      // 浴室(西南角):浴缸/洗手台/鏡子/馬桶
+      const bx = ix - W / 2 + 2.2, bz = iz + D / 2 - 2.0;
+      box(3.4, 0.1, 3.2, vMat(0xdbeafe, 0.4), bx, 0.06, bz).castShadow = false;
+      box(2.7, 0.75, 1.25, white, bx, 0.42, bz + 0.85);
+      box(2.35, 0.2, 0.95, vMat(0x7dd3fc, 0.2, 0.1, 0x155e75), bx, 0.82, bz + 0.85).castShadow = false;
+      box(1.5, 0.85, 0.65, white, bx - 0.7, 0.45, bz - 1.05);
+      box(1.3, 1.3, 0.08, vMat(0xbfe9ff, 0.12, 0.7), bx - 0.7, 1.95, bz - 1.42);
+      const wc = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.28, 0.55, 14), white);
+      wc.position.set(bx + 1.05, 0.3, bz - 1.05); scene.add(wc);
+      colliders.push({ minX: bx - 1.5, maxX: bx + 1.5, minZ: bz + 0.15, maxZ: bz + 1.55, h: 0.9 });
+      interiorSpots.push({ kind: 'talk', def, x: bx, z: bz - 0.1, label: '🛁 浴室',
+        title: '🛁 客房浴室', line: '浴缸、熱水、一次性洗漱包齊全。泡個澡再睡，今晚好夢。' });
+      // 沙發/茶几/地毯/衣櫃/書桌(房型越大越多)
+      box(W * 0.42, 0.06, D * 0.4, accent, ix - 0.5, 0.04, iz + 0.8).castShadow = false;
+      sofaSet(ix + W / 4 - 1, iz + D / 4, room.accent, Math.PI);
+      box(2.2, 0.55, 1.1, wood, ix + W / 4 - 1, 0.32, iz + D / 4 - 1.9);
+      colliders.push({ minX: ix + W / 4 - 2.7, maxX: ix + W / 4 + 0.7, minZ: iz + D / 4 - 1.2, maxZ: iz + D / 4 + 1.2, h: 1.05 });
+      box(2.6, 3.4, 0.8, wood, ix + W / 2 - 4.6, 1.7, iz - D / 2 + 0.65);
+      box(0.08, 2.6, 0.08, gold, ix + W / 2 - 4.6, 1.6, iz - D / 2 + 1.08);
+      if (room.tier !== 'standard') {
+        box(2.6, 0.14, 1.2, wood, ix + 1.5, 0.95, iz - D / 2 + 1.0);
+        box(1.0, 0.65, 0.08, vMat(0x111827, 0.4), ix + 1.5, 1.45, iz - D / 2 + 0.75);
+        box(0.9, 0.52, 0.05, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), ix + 1.5, 1.45, iz - D / 2 + 0.8).castShadow = false;
+        addPlant(ix + W / 2 - 1.2, iz + D / 2 - 1.2, 1.5);
+      }
+      if (room.tier === 'president') {
+        box(4.6, 0.5, 2.2, gold, ix + 2, 0.28, iz - D / 2 + 3.4);
+        for (let i = 0; i < 5; i++) box(0.55, 0.35, 0.35, gold, ix + 0.4 + i * 0.8, 0.72, iz - D / 2 + 3.4);
+        const pp = posterMesh(['👑 總統套房', '龍城之巔'], '#2a1030', '#f5c542', 4.6, 2.4);
+        pp.position.set(ix + 2, 3.0, iz - D / 2 + 0.06); scene.add(pp);
+      }
+      // 電梯(東牆):回大堂
+      const cabX = ix + W / 2 - 1.7, cabZ = iz;
+      room.cab = buildElevatorCab('room-' + room.tier, cabX, cabZ);
+      room.out = { x: cabX - 3.1, y: 0, z: cabZ };
+      const rs = makeNeonSign('🛗 電梯', '#f5c542', 3.6);
+      rs.position.set(cabX - 1.45, 4.35, cabZ); rs.rotation.y = -Math.PI / 2; scene.add(rs);
+      interiorSpots.push({ kind: 'hotel-elevator-down', def, room, x: cabX - 3.6, z: cabZ, label: '🛗 乘電梯下樓（回大堂）' });
+      chandelier(ix - 1, iz, 4.0);
+      const light = new THREE.PointLight(0xfff1cf, 1.2, 40);
+      light.position.set(ix, 4.1, iz); scene.add(light); (hotelDef.lights = hotelDef.lights || []).push(light);
+    }
+
     function buildHotelInterior(def) {
       const ix = def.inside.x, iz = def.inside.z, W = 24, D = 18, H = 6;
       roomShell(def, W, D, H, patternTexture('marble', '#f7f2e2', '#b45309'), 0xf7efdc);
@@ -3154,18 +3381,14 @@
       sign.position.set(ix - 2, 5.1, iz - 8.72); scene.add(sign);
       addInteriorNPC(ix - 4.4, iz - 7.7, 0x7c2d12, 0x111827, 0, false);
       addInteriorNPC(ix + 0.4, iz - 7.7, 0x1e3a5f, 0x111827, 0, false);
-      interiorSpots.push({ kind: 'hotel-desk', def, x: ix - 2, z: iz - 4.2, label: '🛎️ 到前台開房（睡到明早回滿血）' });
-      // 電梯(東牆兩部)+樓層燈
-      for (const oz of [-4.5, -0.5]) {
-        box(0.35, 3.6, 2.6, gold, ix + 11.7, 1.8, iz + oz);
-        box(0.4, 3.3, 0.14, vMat(0x334155, 0.4, 0.6), ix + 11.68, 1.65, iz + oz);
-        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
-        lamp.position.set(ix + 11.6, 3.95, iz + oz); scene.add(lamp);
-      }
+      interiorSpots.push({ kind: 'hotel-desk', def, x: ix - 2, z: iz - 4.2, label: '🛎️ 到前台開房（拿房卡上樓）' });
+      // 電梯轎廂(東牆):刷房卡上客房樓層
+      buildElevatorCab('hotel-lobby', ix + 10.7, iz - 2.5);
+      box(0.3, 3.6, 2.2, vMat(0xc9a227, 0.35, 0.7), ix + 11.75, 1.8, iz + 2.2);
       const liftSign = makeNeonSign('電梯 LIFT', '#f5c542', 4.6);
-      liftSign.position.set(ix + 11.72, 4.8, iz - 2.5); liftSign.rotation.y = -Math.PI / 2; scene.add(liftSign);
-      interiorSpots.push({ kind: 'talk', def, x: ix + 9.6, z: iz - 2.5, label: '🛗 電梯（住客專用）',
-        title: '🛗 酒店電梯', line: '門童阿福：「先生，開房請到前台，房卡一刷電梯直達客房。睡一覺，明早精神滿滿！」' });
+      liftSign.position.set(ix + 9.28, 4.8, iz - 2.5); liftSign.rotation.y = -Math.PI / 2; scene.add(liftSign);
+      interiorSpots.push({ kind: 'hotel-elevator', def, x: ix + 8.0, z: iz - 2.5, label: '🛗 刷房卡乘電梯上客房' });
+      for (const room of HOTEL_ROOMS) buildHotelRoom(def, room);
       // 沙發區+茶几+行李車+綠植+吊燈
       sofaSet(ix - 8.6, iz + 2.5, 0x7c2d12, Math.PI / 2);
       sofaSet(ix + 8.6, iz + 4.5, 0x155e75, -Math.PI / 2);
@@ -3223,16 +3446,41 @@
       addInteriorNPC(ix - 8.6, iz - 6.0, 0xf8fafc, 0x334155, Math.PI, true);
       addInteriorNPC(ix - 5.4, iz - 3.0, 0xf472b6, 0x22262e, Math.PI, true);
       addInteriorNPC(ix - 8.6, iz - 3.0, 0x38bdf8, 0x111827, Math.PI, true);
-      // 電梯(東牆兩部金門)+樓頂直達
-      for (const oz of [-3.5, 0.5]) {
-        box(0.35, 3.8, 2.8, vMat(0xf5c542, 0.3, 0.75), ix + 11.7, 1.9, iz + oz);
-        box(0.4, 3.5, 0.14, vMat(0x334155, 0.4, 0.6), ix + 11.68, 1.75, iz + oz);
-        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-        lamp.position.set(ix + 11.6, 4.15, iz + oz); scene.add(lamp);
+      // 電梯轎廂(東牆):真轎廂可走入,金門滑開/關閉,直達樓頂電梯間
+      {
+        const ex = ix + 10.7, ez = iz - 1.5; // 轎廂中心
+        const cabWall = vMat(0x8a6d2f, 0.4, 0.65), cabTrim = vMat(0xf5c542, 0.28, 0.8);
+        box(2.5, 0.12, 3.5, vMat(0x1e293b, 0.6), ex, 0.06, ez).castShadow = false;      // 轎廂地板
+        box(0.2, 3.7, 3.5, cabWall, ix + 11.85, 1.85, ez);                             // 背牆
+        box(0.12, 2.7, 3.1, vMat(0xf5c542, 0.3, 0.75), ix + 11.7, 1.65, ez);           // 金色背板
+        box(2.5, 3.7, 0.2, cabWall, ex, 1.85, ez - 1.72);                              // 北側牆
+        box(2.5, 3.7, 0.2, cabWall, ex, 1.85, ez + 1.72);                              // 南側牆
+        box(2.5, 0.18, 3.5, vMat(0xfff7d6, 0.4, 0, 0xffedb0), ex, 3.68, ez).castShadow = false; // 頂燈
+        box(0.3, 3.9, 1.5, vMat(0xe8f1f8, 0.85), ix + 9.5, 1.95, ez - 2.45);           // 門洞北側牆段(藏門)
+        box(0.3, 3.9, 1.5, vMat(0xe8f1f8, 0.85), ix + 9.5, 1.95, ez + 2.45);           // 門洞南側牆段
+        box(0.36, 0.6, 2.6, cabTrim, ix + 9.5, 3.62, ez);                              // 門楣
+        box(0.1, 0.09, 3.0, steel, ix + 11.55, 1.05, ez);                              // 扶手
+        elevatorRig.lobbyDoors = [-1, 1].map(side => {
+          const d = box(0.16, 3.35, 1.28, cabTrim, ix + 9.5, 1.68, ez + side * 0.65);
+          d.userData.side = side; d.userData.closedZ = ez + side * 0.65; d.userData.openZ = ez + side * 1.95;
+          return d;
+        });
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        lamp.position.set(ix + 9.28, 4.18, ez); scene.add(lamp); elevatorRig.lobbyLamp = lamp;
+        colliders.push({ minX: ix + 11.7, maxX: ix + 12.0, minZ: ez - 1.85, maxZ: ez + 1.85, h: 3.8 });
+        colliders.push({ minX: ix + 9.4, maxX: ix + 12.0, minZ: ez - 1.88, maxZ: ez - 1.55, h: 3.8 });
+        colliders.push({ minX: ix + 9.4, maxX: ix + 12.0, minZ: ez + 1.55, maxZ: ez + 1.88, h: 3.8 });
+        colliders.push({ minX: ix + 9.3, maxX: ix + 9.7, minZ: ez - 3.25, maxZ: ez - 1.65, h: 3.9 });
+        colliders.push({ minX: ix + 9.3, maxX: ix + 9.7, minZ: ez + 1.65, maxZ: ez + 3.25, h: 3.9 });
+        elevatorRig.lobbyDoorCollider = { minX: ix + 9.28, maxX: ix + 9.72, minZ: ez - 1.35, maxZ: ez + 1.35, h: 3.5 };
+        colliders.push(elevatorRig.lobbyDoorCollider);
+        // 旁邊一部裝飾電梯門(住客專用,不開)
+        box(0.3, 3.8, 2.4, vMat(0xc9a227, 0.35, 0.7), ix + 11.75, 1.9, iz + 4.6);
+        box(0.34, 3.5, 0.14, vMat(0x334155, 0.4, 0.6), ix + 11.72, 1.75, iz + 4.6);
       }
       const liftSign = makeNeonSign('🛗 樓頂直達', '#38bdf8', 5.2);
-      liftSign.position.set(ix + 11.72, 5.0, iz - 1.5); liftSign.rotation.y = -Math.PI / 2; scene.add(liftSign);
-      interiorSpots.push({ kind: 'finance-elevator', def, x: ix + 9.4, z: iz - 1.5, label: '🛗 乘電梯上樓頂（可跳傘）' });
+      liftSign.position.set(ix + 9.32, 4.85, iz - 1.5); liftSign.rotation.y = -Math.PI / 2; scene.add(liftSign);
+      interiorSpots.push({ kind: 'finance-elevator', def, x: ix + 8.3, z: iz - 1.5, label: '🛗 乘電梯上樓頂（可跳傘）[E]' });
       // 等候區+綠植+吊燈
       sofaSet(ix + 7.6, iz + 5.6, 0x1e3a5f, -Math.PI / 2);
       sofaSet(ix - 8.6, iz + 4.6, 0x475569, Math.PI / 2);
@@ -3439,7 +3687,7 @@
       const cage = posterMesh(['籌碼兌換', '驗資2億入場'], '#1c0a0a', '#ffd700', 4.4, 2.4);
       cage.position.set(ix + 7.5, 3.6, iz + 9.18); cage.rotation.y = Math.PI; scene.add(cage);
       addInteriorNPC(ix + 7.5, iz + 8.6, 0x7f1d1d, 0x111827, Math.PI, false);
-      interiorSpots.push({ kind: 'talk', def, x: ix + 7.5, z: iz + 5.6, label: '💰 籌碼兌換櫃檯',
+      interiorSpots.push({ kind: 'casino-chips', def, x: ix + 7.5, z: iz + 5.6, label: '💰 籌碼兌換櫃檯（換籌碼/換現金）',
         title: '💰 籌碼兌換', line: '櫃檯阿金：「老闆大氣！老虎機三個7賠50倍，大小骰子贏了翻倍。下注500萬起，最高1億，祝您好運！」' });
       addInteriorNPC(ix - 9.6, iz + 4.6, 0xf472b6, 0x22262e, -Math.PI / 2, true);
       addInteriorNPC(ix + 2.5, iz + 4.4, 0xfacc15, 0x334155, Math.PI, false);
@@ -3451,6 +3699,203 @@
       const light2 = new THREE.PointLight(0xffd700, 0.6, 28);
       light2.position.set(ix - 9, 3.6, iz - 2); scene.add(light2); (def.lights = def.lights || []).push(light2);
     }
+
+    // ===== 電梯系統(信義樓頂/酒店客房共用):開門→走入轎廂→關門→升降(樓層跳動)→開門→走出,全程不穿模 =====
+    const ELEV = {
+      lobbyCab: { x: -329.3, y: 0, z: 378.5 }, lobbyOut: { x: -331.9, y: 0, z: 378.5 },
+      roofCab: { x: 77, y: 32.05, z: -90 }, roofOut: { x: 72.4, y: 32.05, z: -90 },
+      hotelCab: { x: -329.3, y: 0, z: 312.5 }, hotelOut: { x: -332.4, y: 0, z: 312.5 }
+    };
+    function setElevatorDoors(which, open01) {
+      const doors = elevatorRig.doors[which] || (which === 'lobby' ? elevatorRig.lobbyDoors : elevatorRig.roofDoors);
+      for (const d of doors) d.position.z = d.userData.closedZ + (d.userData.openZ - d.userData.closedZ) * open01;
+      const col = elevatorRig.doorColliders[which] || (which === 'lobby' ? elevatorRig.lobbyDoorCollider : elevatorRig.roofDoorCollider);
+      if (col) col.h = open01 > 0.55 ? (which === 'roof' ? 32.0 : 0) : (which === 'roof' ? 35.25 : 3.5);
+      const lamp = elevatorRig.lamps[which] || (which === 'lobby' ? elevatorRig.lobbyLamp : elevatorRig.roofLamp);
+      if (lamp) lamp.material.color.setHex(open01 > 0.55 ? 0x4ade80 : 0x38bdf8);
+    }
+    function elevatorHud(floor, dirText, title) {
+      const hud = document.getElementById('elevator-hud');
+      if (hud) hud.style.display = 'block';
+      if (title && hud && hud.firstElementChild) hud.firstElementChild.textContent = title;
+      const f = document.getElementById('elevator-floor');
+      if (f) f.textContent = floor + 'F';
+      const d = document.getElementById('elevator-dir');
+      if (d && dirText) d.textContent = dirText;
+    }
+    function startElevatorRoute(route) {
+      if (state.elevator || state.inCar || state.wasted || state.contentLocked || state.eating) return false;
+      for (const id of ['venue-modal', 'phone-modal', 'bank-modal', 'food-modal']) {
+        const m = document.getElementById(id); if (m) m.style.display = 'none';
+      }
+      state.paused = false; state.shopOpen = false;
+      if (window.__exitPointerLockSafe) window.__exitPointerLockSafe();
+      const btn = document.getElementById('interact-menu-btn');
+      if (btn) btn.style.display = 'none';
+      state.mouseDown = false; state.isDragging = false; state.keys = {}; state.joyVec.x = 0; state.joyVec.y = 0;
+      state.playerVelY = 0; state.onGround = true; state.parachuteOpen = false;
+      if (window.__chuteMesh) window.__chuteMesh.visible = false;
+      state.elevator = {
+        dir: route.dir, phase: 'open', t: 0, route,
+        from: state.playerPos.clone(),
+        camPos: camera ? camera.position.clone() : new THREE.Vector3(),
+        swapped: false
+      };
+      setElevatorDoors(route.srcDoors, 0);
+      elevatorHud(route.srcFloor, route.dirLabel, route.title);
+      showToast(route.startToast);
+      return true;
+    }
+    function startElevator(dir) {
+      const def = enterables.find(e => e.kind === 'finance');
+      if (!def) return false;
+      if (dir === 'up' && state.insideName !== def.name) return false;
+      if (dir === 'down' && state.insideName) return false;
+      const up = dir === 'up';
+      return startElevatorRoute({
+        dir, title: '🛗 信義財經中心電梯',
+        srcCab: up ? ELEV.lobbyCab : ELEV.roofCab, dstCab: up ? ELEV.roofCab : ELEV.lobbyCab,
+        dstOut: up ? ELEV.roofOut : ELEV.lobbyOut,
+        srcDoors: up ? 'lobby' : 'roof', dstDoors: up ? 'roof' : 'lobby',
+        srcFloor: up ? 1 : 10, dstFloor: up ? 10 : 1,
+        srcInside: up ? def.name : null, dstInside: up ? null : def.name,
+        dirLabel: up ? '▲ 上樓頂' : '▼ 回大堂', arriveLabel: up ? '▲ 樓頂到了' : '▼ 大堂到了',
+        startToast: up ? '🛗 電梯門開了，進轎廂上樓頂…' : '🛗 電梯門開了，進轎廂回大堂…',
+        rideToast: up ? '🛗 上升中…' : '🛗 下降中…',
+        doneBanner: up ? '信義財經中心 · 樓頂' : '信義財經中心 · FINANCE',
+        doneToast: up ? '🛗 到樓頂了！站在樓頂地面，可跳傘或走近電梯間下樓' : '🛗 回到財經中心大堂',
+        camSrcOut: up ? new THREE.Vector3(-336.6, 2.75, 378.5) : new THREE.Vector3(66.0, 35.9, -90),
+        camSrcCab: up ? new THREE.Vector3(-328.55, 2.45, 379.75) : new THREE.Vector3(78.15, 34.45, -88.75),
+        camDstCab: up ? new THREE.Vector3(78.15, 34.45, -88.75) : new THREE.Vector3(-328.55, 2.45, 379.75),
+        camDstOut: up ? new THREE.Vector3(66.0, 35.9, -90) : new THREE.Vector3(-336.6, 2.75, 378.5)
+      });
+    }
+    window.__startElevator = startElevator;
+    function startHotelElevator(dir) {
+      const card = state.hotelCard;
+      const hotelDef = enterables.find(e => e.kind === 'hotel');
+      if (dir === 'up') {
+        if (!card || state.insideName !== hotelDef.name) return false;
+        const room = HOTEL_ROOMS.find(r => r.tier === card.tier);
+        if (!room || !room.cab) return false;
+        return startElevatorRoute({
+          dir, title: '🛗 霁哥大酒店電梯',
+          srcCab: ELEV.hotelCab, dstCab: room.cab, dstOut: room.out,
+          srcDoors: 'hotel-lobby', dstDoors: 'room-' + room.tier,
+          srcFloor: 1, dstFloor: room.floor,
+          srcInside: hotelDef.name, dstInside: room.def.name,
+          dirLabel: '▲ 上' + room.floor + 'F 客房', arriveLabel: '▲ ' + room.floor + 'F 到了',
+          startToast: '🛗 刷房卡成功，進轎廂上' + room.floor + '樓…',
+          rideToast: '🛗 上升中… ' + room.name + ' ' + room.roomNo,
+          doneBanner: '霁哥大酒店 · ' + room.name + ' ' + room.roomNo,
+          doneToast: '🏨 到房間了！自由活動，點床睡覺才到明早；不睡可乘電梯下樓',
+          camSrcOut: new THREE.Vector3(-336.8, 2.75, 312.5),
+          camSrcCab: new THREE.Vector3(-328.55, 2.45, 313.75),
+          camDstCab: new THREE.Vector3(room.cab.x + 0.75, 2.45, room.cab.z + 1.25),
+          camDstOut: new THREE.Vector3(room.out.x - 4.6, 2.8, room.out.z)
+        });
+      }
+      // 下樓:從客房回大堂(沒房卡也能下,退房後離開)
+      const room = HOTEL_ROOMS.find(r => r.def && state.insideName === r.def.name);
+      if (!room || !room.cab) return false;
+      return startElevatorRoute({
+        dir, title: '🛗 霁哥大酒店電梯',
+        srcCab: room.cab, dstCab: ELEV.hotelCab, dstOut: ELEV.hotelOut,
+        srcDoors: 'room-' + room.tier, dstDoors: 'hotel-lobby',
+        srcFloor: room.floor, dstFloor: 1,
+        srcInside: room.def.name, dstInside: hotelDef.name,
+        dirLabel: '▼ 回大堂', arriveLabel: '▼ 大堂到了',
+        startToast: '🛗 電梯門開了，進轎廂回大堂…',
+        rideToast: '🛗 下降中…',
+        doneBanner: '霁哥大酒店 · HOTEL',
+        doneToast: '🛗 回到酒店大堂',
+        camSrcOut: new THREE.Vector3(room.out.x - 4.6, 2.8, room.out.z),
+        camSrcCab: new THREE.Vector3(room.cab.x + 0.75, 2.45, room.cab.z + 1.25),
+        camDstCab: new THREE.Vector3(-328.55, 2.45, 313.75),
+        camDstOut: new THREE.Vector3(-336.8, 2.75, 312.5)
+      });
+    }
+    window.__startHotelElevator = startHotelElevator;
+    function elevatorDesiredCam(el) {
+      const r = el.route;
+      if (el.phase === 'close' || el.phase === 'ride') return el.swapped ? r.camDstCab : r.camSrcCab;
+      if (el.phase === 'open2' || el.phase === 'exit') return r.camDstOut;
+      return r.camSrcOut;
+    }
+    function tickElevator(dt) {
+      const el = state.elevator;
+      if (!el) return;
+      const r = el.route;
+      el.t += dt;
+      const ease = x => x * x * (3 - 2 * x);
+      const moveTo = (target, dur, faceYaw) => {
+        const k = ease(Math.min(1, el.t / dur));
+        state.playerPos.lerpVectors(el.from, new THREE.Vector3(target.x, target.y, target.z), k);
+        if (faceYaw !== undefined) {
+          let diff = faceYaw - state.playerYaw;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          state.playerYaw += diff * Math.min(1, dt * 6);
+        }
+        state.walkPhase += dt * 9;
+        return el.t >= dur;
+      };
+      const next = (phase) => { el.phase = phase; el.t = 0; el.from = state.playerPos.clone(); };
+      if (el.phase === 'open') {
+        setElevatorDoors(r.srcDoors, ease(Math.min(1, el.t / 0.8)));
+        if (el.t >= 0.85) next('enter');
+      } else if (el.phase === 'enter') {
+        if (moveTo(r.srcCab, 1.15, Math.PI / 2)) { state.playerPos.set(r.srcCab.x, r.srcCab.y, r.srcCab.z); next('close'); }
+      } else if (el.phase === 'close') {
+        setElevatorDoors(r.srcDoors, 1 - ease(Math.min(1, el.t / 0.8)));
+        let diff = -Math.PI / 2 - state.playerYaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        state.playerYaw += diff * Math.min(1, dt * 5);
+        if (el.t >= 0.85) { next('ride'); showToast(r.rideToast); }
+      } else if (el.phase === 'ride') {
+        const dur = 3.0, k = Math.min(1, el.t / dur);
+        const floor = Math.round(r.srcFloor + (r.dstFloor - r.srcFloor) * ease(k));
+        elevatorHud(floor, r.dirLabel, r.title);
+        state.playerPos.set(r.srcCab.x, r.srcCab.y + Math.sin(el.t * 42) * 0.014, r.srcCab.z);
+        if (el.t >= dur) {
+          state.insideName = r.dstInside;
+          state.playerPos.set(r.dstCab.x, r.dstCab.y, r.dstCab.z);
+          state.playerVelY = 0; state.onGround = true;
+          state.doorCooldownUntil = performance.now() + 1600;
+          el.swapped = true;
+          setElevatorDoors(r.dstDoors, 0);
+          el.camPos.copy(elevatorDesiredCam({ ...el, phase: 'open2' }));
+          if (window.AudioSys && AudioSys.playPickup) AudioSys.playPickup();
+          next('open2');
+        }
+      } else if (el.phase === 'open2') {
+        elevatorHud(r.dstFloor, r.arriveLabel, r.title);
+        setElevatorDoors(r.dstDoors, ease(Math.min(1, el.t / 0.8)));
+        if (el.t >= 0.85) next('exit');
+      } else if (el.phase === 'exit') {
+        if (moveTo(r.dstOut, 1.25, -Math.PI / 2)) {
+          state.playerPos.set(r.dstOut.x, r.dstOut.y, r.dstOut.z);
+          // 出口朝向:面向南(+z),相机在北侧上方——旧版相机在东侧陷进电梯间/轿厢墙(楼顶下半截全黑)
+          state.playerYaw = 0;
+          state.camYaw = Math.PI; state.camPitch = 0.22;
+          state.playerVelY = 0; state.onGround = true;
+          state.doorCooldownUntil = performance.now() + 1200;
+          setElevatorDoors(r.dstDoors, 1);
+          setTimeout(() => setElevatorDoors(r.dstDoors, 0), 2600);
+          const hud = document.getElementById('elevator-hud');
+          if (hud) hud.style.display = 'none';
+          state.elevator = null;
+          showLocationBanner(r.doneBanner);
+          showToast(r.doneToast);
+          return;
+        }
+      }
+      const desired = elevatorDesiredCam(el);
+      el.camPos.lerp(desired, 1 - Math.exp(-3.6 * dt));
+      state.playerVelY = 0; state.onGround = true;
+    }
+    window.__tickElevator = tickElevator;
 
     // 走進門光圈傳送(室內外),冷卻防來回彈
     function checkEnterableDoors() {
@@ -3465,7 +3910,7 @@
             const assets = window.__totalAssets ? window.__totalAssets() : state.cash;
             if (assets < 200000000) {
               state.doorCooldownUntil = now + 2200;
-              showToast('🎰 保安攔住你：「驗資不足，需2億資產（現金+銀行存款）才能進賭場！」你現有 $' + Math.floor(assets).toLocaleString());
+              showToast('🎰 保安攔住你：「驗資不足，需2億資產（現金+銀行存款+籌碼）才能進賭場！」你現有 $' + Math.floor(assets).toLocaleString());
               return;
             }
           }
@@ -3478,6 +3923,7 @@
           return;
         }
         if (state.insideName === def.name && Math.hypot(px - def.exit.x, pz - def.exit.z) < 1.6) {
+          if (def.kind === 'hotel' && state.hotelCard) { state.hotelCard = null; showToast('🏨 已退房，房卡失效'); }
           state.playerPos.set(def.door.x, terrainHeightAt(def.door.x, def.door.z + 2.6), def.door.z + 2.6);
           state.playerVelY = 0; state.insideName = null;
           state.doorCooldownUntil = now + 1400;
@@ -4909,7 +5355,10 @@
     // (总数=服务器 boatCount,摆放只是位置,不复制);直升机全摆人工岛停机位
     const HELI_SLOTS = [
       { x: 302, z: 27 }, { x: 306, z: 11 }, { x: 290, z: 11 }, { x: 290, z: 27 },
-      { x: 306, z: 43 }, { x: 290, z: 43 }, { x: 306, z: -5 }, { x: 290, z: -5 }, { x: 306, z: 59 }
+      { x: 306, z: 43 }, { x: 290, z: 43 }, { x: 306, z: -5 }, { x: 290, z: -5 }, { x: 306, z: 59 },
+      // 第10台起停大陸海灘停機坪(Ji定:島上9+大陸9,總容量18;超過18才疊層)
+      { x: 116, z: 4 }, { x: 116, z: -12 }, { x: 116, z: 52 }, { x: 116, z: -28 }, { x: 116, z: 68 },
+      { x: 116, z: -44 }, { x: 116, z: 84 }, { x: 116, z: -60 }, { x: 116, z: -76 }
     ];
     function boatBerthSlot(i) { // 码头泊位沿岸排开:27, 11, 43, -5, 59, -21, 75... 间距 16 不重叠
       const seq = [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5];
@@ -4940,7 +5389,7 @@
       }
       for (let i = 0; i < heliCount; i++) {
         const slot = HELI_SLOTS[i % HELI_SLOTS.length];
-        const tier = Math.floor(i / HELI_SLOTS.length); // 超过 9 架叠高一层停(极少)
+        const tier = Math.floor(i / HELI_SLOTS.length); // 超过18架才叠高一层停(极少)
         const h = addCar(slot.x, slot.z, HELIPAD.yaw, '霁哥直升機', 0xd61f2c, 26, false, false, false, 'heli');
         h.alt = terrainHeightAt(slot.x, slot.z) + tier * 4; h.mesh.position.y = h.alt;
         h.vesselKey = 'heli'; ownedHelis.push(h);
@@ -6107,9 +6556,9 @@
         if (!n.isGang) addWanted(n.isPolice ? 0.6 : 0.35);
         // 掉钱概率约1/3(下调2/3),金额区间不变
         if (Math.random() < 1 / 3) {
-          const robAmt = n.isPolice ? 150 + Math.floor(Math.random() * 250)
-            : n.isGang ? 200 + Math.floor(Math.random() * 400)
-            : 20 + Math.floor(Math.random() * 180);
+          const robAmt = n.isPolice ? 750 + Math.floor(Math.random() * 1250)
+            : n.isGang ? 1000 + Math.floor(Math.random() * 2000)
+            : 100 + Math.floor(Math.random() * 900); // 搶劫收入上調5倍
           spawnPickup(n.mesh.position.x, n.mesh.position.z, robAmt, n.isPolice ? '警察' : n.isGang ? '黑龍會' : '路人');
         }
         setTimeout(() => {
@@ -6568,6 +7017,7 @@
         updateStoryMission(dt);
         if (window.__garageTick) window.__garageTick();
         if (window.__marinaTick) window.__marinaTick();
+        if (window.__jobTick) window.__jobTick(dt);
       }
       if (state.mapOpen && state.pauseTab === 'map') drawFullMap();
       drawMinimap();
@@ -6575,6 +7025,22 @@
     }
 
     function updatePlayer(dt) {
+      if (state.elevator) {
+        tickElevator(dt);
+        if (playerMesh) {
+          playerMesh.visible = true;
+          playerMesh.position.copy(state.playerPos);
+          playerMesh.rotation.y = state.playerYaw;
+          const walking = state.elevator && (state.elevator.phase === 'enter' || state.elevator.phase === 'exit');
+          const swing = walking ? Math.sin(state.walkPhase) * 0.62 : 0;
+          if (playerLimbs.legL) playerLimbs.legL.rotation.x = swing;
+          if (playerLimbs.legR) playerLimbs.legR.rotation.x = -swing;
+          if (playerLimbs.kneeL) playerLimbs.kneeL.rotation.x = walking ? 0.12 + Math.max(0, Math.sin(state.walkPhase - 0.9)) * 0.85 : 0.04;
+          if (playerLimbs.kneeR) playerLimbs.kneeR.rotation.x = walking ? 0.12 + Math.max(0, Math.sin(state.walkPhase + Math.PI - 0.9)) * 0.85 : 0.04;
+        }
+        if (window.__checkInteriorSpots) window.__checkInteriorSpots();
+        return;
+      }
       if (state.fireCooldown > 0) state.fireCooldown -= dt;
       if (state.reloading) {
         state.reloadTimer -= dt;
@@ -7183,7 +7649,12 @@
       }
     }
 
-    function updateCamera() {
+    function updateCamera(dt) {
+      if (state.elevator && state.elevator.camPos) {
+        camera.position.copy(state.elevator.camPos);
+        camera.lookAt(state.playerPos.x, state.playerPos.y + 1.45, state.playerPos.z);
+        return;
+      }
       const right = new THREE.Vector3(Math.cos(state.camYaw), 0, -Math.sin(state.camYaw));
       const target = state.inCar
         ? state.inCar.mesh.position.clone().add(new THREE.Vector3(0, state.inCar.twoWheel ? 1.25 : 1.5, 0))
@@ -7300,7 +7771,7 @@
         const cos = Math.cos(state.camYaw), sin = Math.sin(state.camYaw);
         let rx = dx * cos - dz * sin, ry = dx * sin + dz * cos;
         const len = Math.hypot(rx, ry);
-        if (len > 78) label = null; // 遠處只顯示點,近處才顯示名稱,避免邊緣標籤擠成一團
+        if (len > 46) label = null; // 遠處只顯示點,很近才顯示名稱,避免標籤擠成一團
         if (len > 62) { rx = rx / len * 62; ry = ry / len * 62; }
         ctx.save(); ctx.translate(cx + rx, cy + ry);
         ctx.fillStyle = color; ctx.strokeStyle = '#111'; ctx.lineWidth = 1.5;
@@ -7327,9 +7798,10 @@
       drawEdgePoint(GARAGE_POS.x, GARAGE_POS.z, '#22d3ee', false); // 車庫
       drawEdgePoint(DOCK.x, DOCK.z, '#38bdf8', true); // 碼頭
       drawEdgePoint(ISLAND.x, ISLAND.z, '#4ade80', true); // 人工島
+      if (!state.contentLocked) drawEdgePoint(116, 4, '#f472b6', false, '大陸停機坪');
       for (const def of enterables) {
         if (state.contentLocked && def.kind !== 'food') continue; // 劇情未通關不標新建築
-        const named = ['club', 'hotel', 'finance', 'villa', 'warehouse', 'casino'].includes(def.kind);
+        const named = ['club', 'hotel', 'finance', 'villa', 'warehouse', 'casino', 'bank', 'food'].includes(def.kind);
         drawEdgePoint(def.door.x, def.door.z, named ? def.color : '#f472b6', false, named ? def.sign : null); // 可進入大樓(第三批帶名稱)
       }
       // North indicator
@@ -7469,59 +7941,60 @@
         gpsRoute.forEach((pt, idx) => idx === 0 ? ctx.moveTo(X(pt.x), Z(pt.z)) : ctx.lineTo(X(pt.x), Z(pt.z)));
         ctx.stroke();
       }
-      // District labels
+      // 只標新建築/功能地點(Ji:刪掉老街區名),標籤在下方統一畫
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      for (const d of DISTRICTS) {
-        const dx = X((d.bx + 0.5) * BLOCK_SIZE), dz = Z((d.bz + 0.5) * BLOCK_SIZE);
-        ctx.font = '800 16px "PingFang SC","Microsoft YaHei",sans-serif';
-        ctx.shadowColor = '#000'; ctx.shadowBlur = 5;
-        ctx.fillStyle = '#f2f4f6'; ctx.fillText(d.name.slice(0, 4), dx, dz - 18 + ((d.bx + 2) % 2) * 22);
-        ctx.shadowBlur = 0;
-      }
       // 海域/碼頭/人工島大地名
       ctx.shadowColor = '#000'; ctx.shadowBlur = 6;
-      ctx.fillStyle = '#bfe9ff'; ctx.font = '900 24px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillStyle = '#bfe9ff'; ctx.font = '900 40px "PingFang SC","Microsoft YaHei",sans-serif';
       ctx.fillText('龍 城 海 峽', X(188), Z(-60));
-      ctx.fillStyle = '#ffffff'; ctx.font = '900 22px "PingFang SC","Microsoft YaHei",sans-serif';
-      ctx.fillText('人工島', X(ISLAND.x), Z(2));
-      ctx.font = '800 16px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillStyle = '#ffffff'; ctx.font = '900 38px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillText('人工島', X(ISLAND.x), Z(-2));
+      ctx.font = '800 27px "PingFang SC","Microsoft YaHei",sans-serif';
       ctx.fillText('直升機專賣', X(ISLAND.x), Z(58));
-      ctx.fillStyle = '#bfe9ff'; ctx.font = '900 19px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillStyle = '#bfe9ff'; ctx.font = '900 32px "PingFang SC","Microsoft YaHei",sans-serif';
       ctx.fillText('碼頭', X(DOCK.x), Z(48));
       ctx.shadowBlur = 0;
       const icon = (wx, wz, color, label) => {
         ctx.fillStyle = color; ctx.strokeStyle = '#0b0d10'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(X(wx), Z(wz), 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#111'; ctx.font = '900 12px Arial'; ctx.fillText(label, X(wx), Z(wz) + 0.5);
+        ctx.beginPath(); ctx.arc(X(wx), Z(wz), 19, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#111'; ctx.font = '900 20px Arial'; ctx.fillText(label, X(wx), Z(wz) + 0.5);
       };
-      icon(27, 50, '#4ade80', '$'); // black-market shop by Central Park
-      icon(GARAGE_POS.x, GARAGE_POS.z, '#22d3ee', 'P'); // 車庫 GARAGE
-      icon(DOCK.x, DOCK.z, '#38bdf8', '⚓'); // 碼頭買船
-      icon(ISLAND.x, 40, '#4ade80', '島'); // 人工島
+      const mapLabel = (wx, wz, text, color, dy) => {
+        ctx.font = '900 27px "PingFang SC","Microsoft YaHei",sans-serif';
+        const tw = ctx.measureText(text).width, lx = X(wx), ly = Z(wz) + (dy || 42);
+        ctx.fillStyle = 'rgba(5,8,14,0.78)';
+        ctx.beginPath(); ctx.roundRect(lx - tw / 2 - 8, ly - 19, tw + 16, 38, 10); ctx.fill();
+        ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
+        ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff'; ctx.fillText(text, lx, ly + 1);
+      };
+      icon(27, 50, '#4ade80', '$'); mapLabel(27, 50, '黑市商店', '#4ade80', 44);
+      mapLabel(27, 27, '中央公園', '#4ade80', -8);
+      icon(GARAGE_POS.x, GARAGE_POS.z, '#22d3ee', 'P'); mapLabel(GARAGE_POS.x, GARAGE_POS.z, '車庫', '#22d3ee', 44);
+      icon(DOCK.x, DOCK.z, '#38bdf8', '⚓'); // 碼頭(大地名已標)
+      icon(ISLAND.x, 40, '#4ade80', '島');
+      if (!state.contentLocked) { icon(116, 4, '#f472b6', 'H'); mapLabel(116, 4, '大陸停機坪', '#f472b6', 44); }
       const venueIcons = { club: '♪', hotel: 'H', finance: '¥', villa: '墅', warehouse: '倉', casino: '賭' };
       for (const def of enterables) {
         if (state.contentLocked && def.kind !== 'food') continue; // 劇情未通關不標新建築
-        if (def.kind === 'bank') icon(def.door.x, def.door.z + 4, '#f5c542', '$');
+        if (def.kind === 'bank') { icon(def.door.x, def.door.z + 4, '#f5c542', '$'); mapLabel(def.door.x, def.door.z + 4, '霁哥銀行', '#f5c542', 44); }
         else if (venueIcons[def.kind]) {
           icon(def.door.x, def.door.z, def.color, venueIcons[def.kind]);
           // 名稱標籤:深色底襯+逐處避讓,字大看得清
-          const lp = { club: [0, 24, 'center'], hotel: [-15, 0, 'right'], finance: [0, 24, 'center'],
-            villa: [-15, -14, 'right'], warehouse: [-15, 16, 'right'], casino: [0, 24, 'center'] }[def.kind] || [14, 0, 'left'];
-          ctx.font = '900 16px "PingFang SC","Microsoft YaHei",sans-serif';
+          const lp = { club: [0, 42, 'center'], hotel: [-26, 0, 'right'], finance: [0, 42, 'center'],
+            villa: [-26, -24, 'right'], warehouse: [-26, 28, 'right'], casino: [0, 42, 'center'] }[def.kind] || [24, 0, 'left'];
+          ctx.font = '900 27px "PingFang SC","Microsoft YaHei",sans-serif';
           const tw = ctx.measureText(def.sign).width;
           const lx = X(def.door.x) + lp[0], ly = Z(def.door.z) + lp[1];
           const bx = lp[2] === 'right' ? lx - tw - 6 : lp[2] === 'center' ? lx - tw / 2 - 6 : lx - 6;
           ctx.fillStyle = 'rgba(5,8,14,0.78)';
-          ctx.beginPath(); ctx.roundRect(bx, ly - 11, tw + 12, 22, 7); ctx.fill();
+          ctx.beginPath(); ctx.roundRect(bx, ly - 19, tw + 16, 38, 10); ctx.fill();
           ctx.strokeStyle = def.color; ctx.lineWidth = 1.5; ctx.stroke();
           ctx.textAlign = lp[2]; ctx.fillStyle = '#ffffff';
           ctx.fillText(def.sign, lx, ly + 1);
           ctx.textAlign = 'center';
         }
-        else icon(def.door.x, def.door.z, '#f472b6', '門');
+        else { icon(def.door.x, def.door.z, '#f472b6', '門'); mapLabel(def.door.x, def.door.z, def.sign, '#f472b6', 44); }
       } // 可進入大樓/銀行/第三批場所(圖標+名稱)
-      const policePt = getDistrictCenter('油麻地警署總部');
-      icon(policePt.x, policePt.z, '#38bdf8', '★');
       if (!state.storyDone && STORY_MISSIONS[state.missionIdx] && state.gameMode === 'story') {
         const pt = getMissionTarget(STORY_MISSIONS[state.missionIdx]);
         ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 4;
@@ -7633,8 +8106,50 @@
       }
     }
 
+    // 靈敏點按:pointerup 位移小就立即響應(不等 click 合成),click 兜底鍵盤/無障礙,防雙觸發
+    function bindTap(el, fn) {
+      if (!el || el.__tapBound) return el;
+      el.__tapBound = true;
+      let down = null, lastFire = 0, suppressClickUntil = 0;
+      const fire = (e) => {
+        const now = e.timeStamp || performance.now(); // 用事件时间戳:慢帧下click延迟也不会双触发开关
+        if (el.disabled || now - lastFire < 250) return;
+        lastFire = now;
+        window.__tapFiredAt = performance.now();
+        fn(e);
+      };
+      el.addEventListener('pointerdown', e => {
+        if (el.disabled) return;
+        down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
+        el.classList.add('tap-pressed');
+      });
+      el.addEventListener('pointerup', e => {
+        el.classList.remove('tap-pressed');
+        if (!down || e.pointerId !== down.id) return;
+        const dx = Math.abs(e.clientX - down.x), dy = Math.abs(e.clientY - down.y);
+        const dt = performance.now() - down.t;
+        down = null;
+        if (dx < 16 && dy < 16 && dt < 900) { e.preventDefault(); e.stopPropagation(); suppressClickUntil = performance.now() + 1500; fire(e); } // 慢帧下合成click可延迟>500ms,抑制窗要够长防开关型按钮双触发
+      });
+      el.addEventListener('pointercancel', () => { down = null; el.classList.remove('tap-pressed'); });
+      el.addEventListener('pointerleave', () => el.classList.remove('tap-pressed'));
+      el.addEventListener('click', e => {
+        if (performance.now() < suppressClickUntil) { e.preventDefault(); e.stopPropagation(); return; }
+        fire(e);
+      });
+      return el;
+    }
+    window.__bindTap = bindTap;
+    function exitPointerLockSafe() { if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (_) {} } }
+    window.__exitPointerLockSafe = exitPointerLockSafe;
+
     function setupEvents() {
       const canvas = document.getElementById('three-canvas');
+      // 互動/手機按鈕移出 #hud 層疊上下文,避免被 HUD 層蓋住點不到
+      for (const id of ['interact-menu-btn', 'btn-phone']) {
+        const el = document.getElementById(id);
+        if (el && el.parentElement !== document.body) document.body.appendChild(el);
+      }
 
       window.addEventListener('keydown', e => {
         state.keys[e.code] = true;
@@ -7651,6 +8166,7 @@
           toggleShop();
           return;
         }
+        if (e.code === 'KeyE' && !state.paused && !state.shopOpen && !state.mapOpen) { if (window.__triggerInteract) window.__triggerInteract(); return; }
         if (state.paused || state.shopOpen || state.mapOpen) return;
         if (e.code === 'KeyF') toggleCar();
         if (e.code === 'KeyR') startReload();
@@ -7680,9 +8196,11 @@
           state.lastMouseX = e.clientX;
           state.lastMouseY = e.clientY;
           if (!document.pointerLockElement && canvas.requestPointerLock) {
+            // 第一擊只鎖定滑鼠視角,不開火(從面板/互動按鈕回來時不誤射)
             try { canvas.requestPointerLock(); } catch (_) {}
+          } else {
+            fireWeapon();
           }
-          fireWeapon();
         } else if (e.pointerType !== 'mouse' && lookPointerId === null) {
           lookPointerId = e.pointerId;
           state.isDragging = true;
@@ -7760,7 +8278,7 @@
       };
       document.getElementById('btn-shop').addEventListener('click', () => toggleShop());
       document.getElementById('btn-close-shop').addEventListener('click', () => toggleShop(false));
-      document.getElementById('shop-modal').addEventListener('click', e => { if (e.target.id === 'shop-modal') toggleShop(false); });
+      document.getElementById('shop-modal').addEventListener('click', e => { if (e.target.id === 'shop-modal' && performance.now() - (window.__tapFiredAt || 0) > 900) toggleShop(false); });
 
       // ===== 車庫購車頁面:走進車庫觸發,購買走伺服器校驗 =====
       let garageInside = false;
@@ -7861,7 +8379,7 @@
       };
       window.__toggleGarage = toggleGarage;
       document.getElementById('btn-close-garage').addEventListener('click', () => toggleGarage(false));
-      document.getElementById('garage-modal').addEventListener('click', e => { if (e.target.id === 'garage-modal') toggleGarage(false); });
+      document.getElementById('garage-modal').addEventListener('click', e => { if (e.target.id === 'garage-modal' && performance.now() - (window.__tapFiredAt || 0) > 900) toggleGarage(false); });
       // 走進車庫區域(非駕車)自動開購車頁;關閉後要走出去再進來才重開
       const refreshFuelBtn = () => {
         const b = document.getElementById('btn-use-fuel');
@@ -7984,7 +8502,7 @@
       };
       window.__toggleMarina = toggleMarina;
       document.getElementById('btn-close-marina').addEventListener('click', () => toggleMarina(null));
-      document.getElementById('marina-modal').addEventListener('click', e => { if (e.target.id === 'marina-modal') toggleMarina(null); });
+      document.getElementById('marina-modal').addEventListener('click', e => { if (e.target.id === 'marina-modal' && performance.now() - (window.__tapFiredAt || 0) > 900) toggleMarina(null); });
       window.__marinaTick = () => {
         if (!state.started || state.wasted || marinaOpen) return;
         let place = '';
@@ -8080,7 +8598,7 @@
       document.getElementById('minimap-wrap').addEventListener('click', () => toggleFullMap());
       document.getElementById('btn-pause').addEventListener('click', () => togglePauseMenu());
       document.getElementById('btn-close-map').addEventListener('click', () => togglePauseMenu(false));
-      document.getElementById('fullmap-modal').addEventListener('click', e => { if (e.target.id === 'fullmap-modal') togglePauseMenu(false); });
+      document.getElementById('fullmap-modal').addEventListener('click', e => { if (e.target.id === 'fullmap-modal' && performance.now() - (window.__tapFiredAt || 0) > 900) togglePauseMenu(false); });
       document.querySelectorAll('.pause-tab').forEach(btn => btn.addEventListener('click', () => setPauseTab(btn.dataset.tab)));
       document.getElementById('fullmap-canvas').addEventListener('click', e => {
         const rect = e.currentTarget.getBoundingClientRect();
@@ -8176,6 +8694,8 @@
         if (cashEl) cashEl.textContent = state.cash.toLocaleString();
         const bankEl = document.getElementById('account-bank');
         if (bankEl) bankEl.textContent = (accountUser.bankBalance || 0).toLocaleString();
+        const chipsEl = document.getElementById('account-chips');
+        if (chipsEl) chipsEl.textContent = (accountUser.chips || 0).toLocaleString();
         const godEl = document.getElementById('account-god');
         if (godEl) godEl.textContent = accountUser.godUnlocked ? '⭐ 无敌已解锁' : '';
         const carsEl = document.getElementById('account-cars');
@@ -8228,6 +8748,7 @@
         } catch (e) { /* 网络失败下次完成关卡再存 */ }
       };
       setInterval(syncCash, 2000);
+      window.__syncCashNow = syncCash;
 
       // =========================================================
       // 手機面板 + 銀行存取 + 室內美食點餐
@@ -8256,7 +8777,7 @@
           ? ('霁哥直升機 × ' + accountUser.heliCount + ' 架(停在人工島停機坪)') : '還沒有直升機,人工島 $100,000,000 一架';
       }
       window.__refreshBankUI = refreshBankUI;
-      window.__totalAssets = () => state.cash + bankBalance(); // 賭場驗資:現金+銀行存款
+      window.__totalAssets = () => state.cash + bankBalance() + ((accountUser && accountUser.chips) || 0); // 賭場驗資:現金+銀行存款+籌碼
       function setModalPaused() {
         const anyOpen = ['phone-modal', 'bank-modal', 'food-modal', 'venue-modal'].some(id => {
           const el = document.getElementById(id); return el && el.style.display !== 'none';
@@ -8265,15 +8786,16 @@
       }
       function togglePhone(open) {
         const modal = document.getElementById('phone-modal');
-        const show = typeof open === 'boolean' ? open : modal.style.display === 'none';
-        if (show) { refreshBankUI(); document.getElementById('bank-msg').textContent = ''; }
+        const show = typeof open === 'boolean' ? open : modal.style.display !== 'flex';
+        if (show) { exitPointerLockSafe(); refreshBankUI(); document.getElementById('bank-msg').textContent = ''; }
         modal.style.display = show ? 'flex' : 'none';
         setModalPaused();
       }
       function toggleBankPanel(open, where) {
         const modal = document.getElementById('bank-modal');
-        const show = typeof open === 'boolean' ? open : modal.style.display === 'none';
+        const show = typeof open === 'boolean' ? open : modal.style.display !== 'flex';
         if (show) {
+          exitPointerLockSafe();
           refreshBankUI();
           document.getElementById('bank-where').textContent = where || '櫃檯服務';
           document.getElementById('bank-msg2').textContent = '';
@@ -8310,19 +8832,19 @@
         } catch (e) { msg.textContent = '網絡連不上,操作失敗'; }
       }
       window.__doBank = doBank;
-      document.getElementById('btn-phone').addEventListener('click', () => togglePhone());
-      document.getElementById('btn-close-phone').addEventListener('click', () => togglePhone(false));
-      document.getElementById('phone-modal').addEventListener('click', e => { if (e.target.id === 'phone-modal') togglePhone(false); });
-      document.getElementById('btn-close-bank').addEventListener('click', () => toggleBankPanel(false));
-      document.getElementById('bank-modal').addEventListener('click', e => { if (e.target.id === 'bank-modal') toggleBankPanel(false); });
-      document.getElementById('btn-bank-deposit').addEventListener('click', () => doBank('deposit', 'bank-amount', 'bank-msg'));
-      document.getElementById('btn-bank-withdraw').addEventListener('click', () => doBank('withdraw', 'bank-amount', 'bank-msg'));
-      document.getElementById('btn-bank-deposit2').addEventListener('click', () => doBank('deposit', 'bank-amount2', 'bank-msg2'));
-      document.getElementById('btn-bank-withdraw2').addEventListener('click', () => doBank('withdraw', 'bank-amount2', 'bank-msg2'));
-      document.querySelectorAll('[data-bank-quick]').forEach(b => b.addEventListener('click', () => {
+      bindTap(document.getElementById('btn-phone'), () => togglePhone());
+      bindTap(document.getElementById('btn-close-phone'), () => togglePhone(false));
+      document.getElementById('phone-modal').addEventListener('click', e => { if (e.target.id === 'phone-modal' && performance.now() - (window.__tapFiredAt || 0) > 900) togglePhone(false); });
+      bindTap(document.getElementById('btn-close-bank'), () => toggleBankPanel(false));
+      document.getElementById('bank-modal').addEventListener('click', e => { if (e.target.id === 'bank-modal' && performance.now() - (window.__tapFiredAt || 0) > 900) toggleBankPanel(false); });
+      bindTap(document.getElementById('btn-bank-deposit'), () => doBank('deposit', 'bank-amount', 'bank-msg'));
+      bindTap(document.getElementById('btn-bank-withdraw'), () => doBank('withdraw', 'bank-amount', 'bank-msg'));
+      bindTap(document.getElementById('btn-bank-deposit2'), () => doBank('deposit', 'bank-amount2', 'bank-msg2'));
+      bindTap(document.getElementById('btn-bank-withdraw2'), () => doBank('withdraw', 'bank-amount2', 'bank-msg2'));
+      document.querySelectorAll('[data-bank-quick]').forEach(b => bindTap(b, () => {
         document.getElementById('bank-amount').value = b.dataset.bankQuick === 'all' ? Math.max(state.cash, bankBalance()) : b.dataset.bankQuick;
       }));
-      document.querySelectorAll('[data-bank-quick2]').forEach(b => b.addEventListener('click', () => {
+      document.querySelectorAll('[data-bank-quick2]').forEach(b => bindTap(b, () => {
         document.getElementById('bank-amount2').value = b.dataset.bankQuick2 === 'all' ? Math.max(state.cash, bankBalance()) : b.dataset.bankQuick2;
       }));
       // ---- 美食點餐 ----
@@ -8345,11 +8867,12 @@
           btn.textContent = '$' + it.price + ' 購買食用';
           btn.disabled = state.cash < it.price;
           if (btn.disabled) btn.textContent = '現金不足';
-          btn.addEventListener('click', () => buyFood(it));
+          bindTap(btn, () => buyFood(it));
           row.appendChild(btn);
           list.appendChild(row);
         });
         document.getElementById('food-modal').style.display = 'flex';
+        exitPointerLockSafe();
         setModalPaused();
       }
       function buyFood(it) {
@@ -8365,7 +8888,7 @@
       function startEating(it) {
         const secs = it.eat || 3;
         const advance = it.gt || 30; // 遊戲分鐘
-        state.eating = { name: it.name, icon: it.icon, heal: it.heal, secs, advance, startClock: state.gameTimeMinutes, startedAt: performance.now() };
+        state.eating = { name: it.name, icon: it.icon, heal: it.heal, secs, advance, startClock: state.gameTimeMinutes, startedAt: performance.now(), onDone: it.onDone || null };
         const wrap = document.getElementById('eat-progress');
         const label = document.getElementById('eat-label');
         const bar = document.getElementById('eat-bar');
@@ -8392,6 +8915,7 @@
             wrap.style.display = 'none';
             const gained = healPlayer(it.heal, null);
             updateHUD();
+            if (it.onDone) it.onDone();
             showToast((it.doneText ? it.doneText : (gained > 0 ? ('😋 吃完' + it.name + '，回血 +' + gained) : ('😋 吃完' + it.name + '，满血享受美味'))) + ' · 🕐 ' + formatClock(state.gameTimeMinutes));
           }
         }, 50);
@@ -8403,19 +8927,33 @@
         msg.style.color = '#86efac'; msg.textContent = text;
       }
       window.__openFoodMenu = openFoodMenu;
-      document.getElementById('btn-close-food').addEventListener('click', () => {
+      bindTap(document.getElementById('btn-close-food'), () => {
         document.getElementById('food-modal').style.display = 'none'; setModalPaused();
       });
       document.getElementById('food-modal').addEventListener('click', e => {
-        if (e.target.id === 'food-modal') { e.target.style.display = 'none'; setModalPaused(); }
+        if (e.target.id === 'food-modal' && performance.now() - (window.__tapFiredAt || 0) > 900) { e.target.style.display = 'none'; setModalPaused(); }
       });
 
       // ---- 第三批場所玩法:夜總會/酒店/財經中心/別墅/倉庫/賭場 ----
       function addCash(delta) {
         state.cash = Math.max(0, Math.min(CASH_CAP, state.cash + delta));
         updateHUD();
+        if (Math.abs(delta) >= 1000000 && window.__syncCashNow) window.__syncCashNow(); // 大额立即同步
         return state.cash;
       }
+      function chipsBalance() { return (accountUser && accountUser.chips) || 0; }
+      window.__chipsBalance = chipsBalance;
+      async function chipsApi(payload) {
+        await syncCash(); // 先同步现金,服务器余额才准
+        const r = await fetch('/api/chips', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || '筹码操作失败');
+        if (accountUser) { accountUser.chips = data.chips; accountUser.cash = data.cash; }
+        state.cash = data.cash; lastSyncedCash = data.cash;
+        updateHUD();
+        return data;
+      }
+      window.__chipsApi = chipsApi;
       function minutesToMorning() {
         const cur = state.gameTimeMinutes % 1440;
         let diff = (480 - cur + 1440) % 1440;
@@ -8432,7 +8970,7 @@
           '<div style="font-size:12px;color:#94a3b8;margin-top:2px;">' + desc + '</div></div>';
         const btn = document.createElement('button');
         btn.className = 'food-buy-btn'; btn.textContent = btnText; btn.disabled = !!disabled;
-        if (onClick) btn.addEventListener('click', onClick);
+        if (onClick) bindTap(btn, onClick);
         row.appendChild(btn);
         document.getElementById('venue-list').appendChild(row);
         return btn;
@@ -8440,12 +8978,13 @@
       function openVenue(title, sub) {
         document.getElementById('venue-title').textContent = title;
         document.getElementById('venue-sub').innerHTML = sub +
-          '<br>現金 <strong style="color:#4ade80;">$' + Math.floor(state.cash).toLocaleString() + '</strong> · 生命 ' + Math.ceil(state.hp) + ' / ' + state.maxHp + ' · 🕐 ' + formatClock(state.gameTimeMinutes);
+          '<br>現金 <strong style="color:#4ade80;">$' + Math.floor(state.cash).toLocaleString() + '</strong> · 🎰籌碼 <strong style="color:#fbbf24;">' + Math.floor(chipsBalance()).toLocaleString() + '</strong> · 生命 ' + Math.ceil(state.hp) + ' / ' + state.maxHp + ' · 🕐 ' + formatClock(state.gameTimeMinutes);
         document.getElementById('venue-extra').innerHTML = '';
         document.getElementById('venue-list').innerHTML = '';
         const msg = document.getElementById('venue-msg');
         msg.textContent = ''; msg.style.color = '#fda4af';
         document.getElementById('venue-modal').style.display = 'flex';
+        exitPointerLockSafe();
         setModalPaused();
       }
       function closeVenue() {
@@ -8470,13 +9009,13 @@
       function betPicker() {
         const wrap = document.createElement('div');
         wrap.style.cssText = 'display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;';
-        wrap.innerHTML = '<div style="width:100%;font-size:13px;font-weight:900;color:#fbbf24;">下注金額（最低500萬 · 最高1億）</div>';
+        wrap.innerHTML = '<div style="width:100%;font-size:13px;font-weight:900;color:#fbbf24;">下注籌碼（最低500萬 · 最高1億籌碼）</div>';
         for (const amt of [5000000, 10000000, 50000000, 100000000]) {
           const b = document.createElement('button');
           b.className = 'food-buy-btn'; b.id = 'venue-bet-' + amt;
-          b.textContent = amt >= 100000000 ? '$1億' : '$' + (amt / 10000) + '萬';
+          b.textContent = amt >= 100000000 ? '1億籌碼' : (amt / 10000) + '萬籌碼';
           b.style.background = venueBet === amt ? 'linear-gradient(135deg,#f59e0b,#b45309)' : '#334155';
-          b.addEventListener('click', () => { venueBet = amt; openCasino(currentCasinoKind); });
+          bindTap(b, () => { venueBet = amt; openCasino(currentCasinoKind); });
           wrap.appendChild(b);
         }
         document.getElementById('venue-extra').appendChild(wrap);
@@ -8492,9 +9031,9 @@
           reels.style.cssText = 'font-size:52px;text-align:center;padding:14px;background:#111827;border:2px solid #f5c542;border-radius:16px;margin-bottom:12px;letter-spacing:12px;';
           reels.textContent = '🎰 🎰 🎰';
           document.getElementById('venue-extra').appendChild(reels);
-          const btn = venueRow('🎰', '拉杆！', '下注 $' + venueBet.toLocaleString() + '，贏錢直接入賬', '下注拉杆', spinSlot, state.cash < venueBet);
+          const btn = venueRow('🎰', '拉杆！', '下注 ' + venueBet.toLocaleString() + ' 籌碼，贏籌碼入籌碼餘額', '下注拉杆', spinSlot, chipsBalance() < venueBet);
           btn.id = 'btn-slot-spin';
-          if (state.cash < venueBet) venueMsg('現金不足下注 $' + venueBet.toLocaleString() + '，去銀行取錢吧');
+          if (chipsBalance() < venueBet) venueMsg('籌碼不足下注 ' + venueBet.toLocaleString() + '，去💰籌碼兌換櫃檯用現金換籌碼');
         } else {
           openVenue('🎲 大小骰子', '荷官：「三顆骰子，<b>大 11-17 / 小 4-10</b>，贏了翻倍（賠1倍），豹子莊家通吃！」');
           betPicker();
@@ -8503,19 +9042,18 @@
           dice.style.cssText = 'font-size:52px;text-align:center;padding:14px;background:#052e16;border:2px solid #f5c542;border-radius:16px;margin-bottom:12px;letter-spacing:12px;';
           dice.textContent = '🎲 🎲 🎲';
           document.getElementById('venue-extra').appendChild(dice);
-          const b1 = venueRow('🔺', '押大（11-17）', '下注 $' + venueBet.toLocaleString() + '，贏了得 $' + (venueBet * 2).toLocaleString(), '押大', () => rollDice('big'), state.cash < venueBet);
+          const b1 = venueRow('🔺', '押大（11-17）', '下注 ' + venueBet.toLocaleString() + ' 籌碼，贏了得 ' + (venueBet * 2).toLocaleString() + ' 籌碼', '押大', () => rollDice('big'), chipsBalance() < venueBet);
           b1.id = 'btn-dice-big';
-          const b2 = venueRow('🔻', '押小（4-10）', '下注 $' + venueBet.toLocaleString() + '，贏了得 $' + (venueBet * 2).toLocaleString(), '押小', () => rollDice('small'), state.cash < venueBet);
+          const b2 = venueRow('🔻', '押小（4-10）', '下注 ' + venueBet.toLocaleString() + ' 籌碼，贏了得 ' + (venueBet * 2).toLocaleString() + ' 籌碼', '押小', () => rollDice('small'), chipsBalance() < venueBet);
           b2.id = 'btn-dice-small';
-          if (state.cash < venueBet) venueMsg('現金不足下注 $' + venueBet.toLocaleString() + '，去銀行取錢吧');
+          if (chipsBalance() < venueBet) venueMsg('籌碼不足下注 ' + venueBet.toLocaleString() + '，去💰籌碼兌換櫃檯用現金換籌碼');
         }
       }
       function spinSlot() {
         if (casinoBusy) return;
         if (venueBet < 5000000 || venueBet > 100000000) { venueMsg('下注必須在500萬到1億之間'); return; }
-        if (state.cash < venueBet) { venueMsg('現金不足 $' + venueBet.toLocaleString()); return; }
+        if (chipsBalance() < venueBet) { venueMsg('現金不足 $' + venueBet.toLocaleString()); return; }
         casinoBusy = true;
-        addCash(-venueBet);
         const symbols = ['7️⃣', '💎', '⭐', '🍒', '🍋'];
         const pay = { '7️⃣': 50, '💎': 30, '⭐': 20, '🍒': 10, '🍋': 8 };
         const reelsEl = document.getElementById('slot-reels');
@@ -8534,24 +9072,23 @@
             if (a === b && b === c) mult = pay[a];
             else if (a === b || b === c || a === c) mult = 2;
             const win = venueBet * mult;
-            if (win > 0) addCash(win);
+            settleCasinoBet(venueBet, win); // 籌碼結算:扣下注+派彩,服务器原子入賬
             AudioSys.playPickup();
             const text = mult > 0
               ? '🎉 ' + cur.join(' ') + ' 中了 ' + mult + ' 倍！贏得 $' + win.toLocaleString() + '（淨賺 $' + (win - venueBet).toLocaleString() + '）'
               : '💸 ' + cur.join(' ') + ' 沒中，輸掉 $' + venueBet.toLocaleString();
             venueMsg(text, mult > 0);
             showToast(text);
-            if (btn) btn.disabled = state.cash < venueBet;
-            window.__lastCasinoResult = { kind: 'slots', symbols: cur, bet: venueBet, mult, win, cash: state.cash };
+            if (btn) btn.disabled = chipsBalance() < venueBet;
+            window.__lastCasinoResult = { kind: 'slots', symbols: cur, bet: venueBet, mult, win, cash: state.cash, chips: chipsBalance() };
           }
         }, 80);
       }
       function rollDice(choice) {
         if (casinoBusy) return;
         if (venueBet < 5000000 || venueBet > 100000000) { venueMsg('下注必須在500萬到1億之間'); return; }
-        if (state.cash < venueBet) { venueMsg('現金不足 $' + venueBet.toLocaleString()); return; }
+        if (chipsBalance() < venueBet) { venueMsg('現金不足 $' + venueBet.toLocaleString()); return; }
         casinoBusy = true;
-        addCash(-venueBet);
         const faces = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
         const diceEl = document.getElementById('dice-result');
         let ticks = 0;
@@ -8567,7 +9104,7 @@
             const isBig = sum >= 11;
             const won = !triple && ((choice === 'big') === isBig);
             const win = won ? venueBet * 2 : 0;
-            if (win > 0) addCash(win);
+            settleCasinoBet(venueBet, win);
             AudioSys.playPickup();
             const text = triple
               ? '🎲 ' + cur.join('+') + '=' + sum + ' 豹子！莊家通吃，輸掉 $' + venueBet.toLocaleString()
@@ -8576,7 +9113,7 @@
                 : '💸 ' + cur.join('+') + '=' + sum + ' ' + (isBig ? '大' : '小') + '，押錯了，輸掉 $' + venueBet.toLocaleString();
             venueMsg(text, won);
             showToast(text);
-            window.__lastCasinoResult = { kind: 'dice', dice: cur, sum, choice, bet: venueBet, win, cash: state.cash };
+            window.__lastCasinoResult = { kind: 'dice', dice: cur, sum, choice, bet: venueBet, win, cash: state.cash, chips: chipsBalance() };
             openCasinoKeepMsg(text, won);
           }
         }, 90);
@@ -8591,6 +9128,49 @@
       window.__openCasino = openCasino;
       window.__spinSlot = spinSlot;
       window.__rollDice = rollDice;
+
+      async function settleCasinoBet(bet, payout) {
+        // 本地先行顯示,服务器确认后以服务器余额为准;失败提示并刷新
+        if (accountUser) accountUser.chips = Math.max(0, Math.min(100000000000, chipsBalance() - bet + payout));
+        try { await chipsApi({ action: 'bet', bet, payout }); }
+        catch (e) { venueMsg('⚠️ 籌碼結算失敗：' + e.message + '，餘額以刷新後為準'); }
+        const sub = document.getElementById('venue-sub');
+        if (sub) sub.innerHTML = sub.innerHTML.replace(/🎰籌碼 <strong[^<]*<\/strong>/, '🎰籌碼 <strong style="color:#fbbf24;">' + Math.floor(chipsBalance()).toLocaleString() + '</strong>');
+        window.__lastCasinoChips = chipsBalance();
+      }
+      window.__settleCasinoBet = settleCasinoBet;
+      function openChipsExchange() {
+        openVenue('💰 籌碼兌換', '櫃檯阿金：「現金換籌碼下注，贏了籌碼換回現金。老虎機/骰子只收籌碼，500萬起注！」');
+        const tiers = [5000000, 10000000, 50000000, 100000000];
+        for (const amt of tiers) {
+          const b = venueRow('🎰', '現金換籌碼 ' + amt.toLocaleString(), '付現金 $' + amt.toLocaleString() + ' → 籌碼 +' + amt.toLocaleString(), '換籌碼',
+            () => exchangeChips('buy', amt), state.cash < amt);
+          b.id = 'btn-chips-buy-' + amt;
+        }
+        const ball = venueRow('🎰', '全部現金換籌碼', '現金 $' + Math.floor(state.cash).toLocaleString() + ' 全部換成籌碼', '全部換',
+          () => exchangeChips('buy', Math.floor(state.cash)), state.cash <= 0);
+        ball.id = 'btn-chips-buy-all';
+        for (const amt of tiers) {
+          const b = venueRow('💵', '籌碼換現金 ' + amt.toLocaleString(), '付籌碼 ' + amt.toLocaleString() + ' → 現金 +$' + amt.toLocaleString(), '換現金',
+            () => exchangeChips('sell', amt), chipsBalance() < amt);
+          b.id = 'btn-chips-sell-' + amt;
+        }
+        const sall = venueRow('💵', '全部籌碼換現金', '籌碼 ' + Math.floor(chipsBalance()).toLocaleString() + ' 全部換回現金', '全部換',
+          () => exchangeChips('sell', Math.floor(chipsBalance())), chipsBalance() <= 0);
+        sall.id = 'btn-chips-sell-all';
+      }
+      window.__openChipsExchange = openChipsExchange;
+      async function exchangeChips(action, amount) {
+        if (!amount || amount <= 0) { venueMsg('金額要大於 0'); return; }
+        try {
+          const data = await chipsApi({ action, amount });
+          const text = action === 'buy'
+            ? '✅ 換好籌碼 +' + amount.toLocaleString() + '，籌碼餘額 ' + data.chips.toLocaleString() + '，現金 $' + data.cash.toLocaleString()
+            : '✅ 籌碼換回現金 +$' + amount.toLocaleString() + '，現金 $' + data.cash.toLocaleString() + '，籌碼餘額 ' + data.chips.toLocaleString();
+          openChipsExchange(); venueMsg(text, true); showToast(text);
+          window.__lastChipsExchange = { action, amount, cash: data.cash, chips: data.chips };
+        } catch (e) { venueMsg('⚠️ ' + e.message); }
+      }
 
       // 蹦迪小遊戲:跟節奏按方向,賺小費
       let danceGame = null;
@@ -8610,11 +9190,11 @@
           const b = document.createElement('button');
           b.className = 'food-buy-btn'; b.id = 'dance-' + dir; b.textContent = icon;
           b.style.cssText = 'font-size:30px;padding:14px 20px;background:linear-gradient(135deg,#a855f7,#ec4899);';
-          b.addEventListener('click', () => dancePress(dir));
+          bindTap(b, () => dancePress(dir));
           pad.appendChild(b);
         }
         document.getElementById('venue-extra').appendChild(pad);
-        venueRow('🪩', '開始蹦迪', '8 個節拍，每拍按對方向得 $5,000 小費，全對獎勵 $20,000，跳完推進1小時', '開始跳舞', startDance, false);
+        venueRow('🪩', '開始蹦迪', '8 個節拍，每拍按對方向得 $20,000 小費，全對獎勵 $100,000，跳完推進1小時', '開始跳舞', startDance, false);
       }
       function startDance() {
         if (danceGame) return;
@@ -8646,7 +9226,7 @@
       function finishDance() {
         const score = danceGame.score;
         danceGame = null;
-        const tips = score * 5000 + (score === 8 ? 20000 : 0);
+        const tips = score * 20000 + (score === 8 ? 100000 : 0); // 蹦迪收入上調
         if (tips > 0) addCash(tips);
         AudioSys.playPickup();
         window.__lastDance = { score, tips, cash: state.cash };
@@ -8655,6 +9235,178 @@
           doneText: '🪩 蹦迪結束，小費 $' + tips.toLocaleString() + ' 入賬，精神 +10' });
       }
       window.__openDance = openDance;
+
+
+      // ===== 經濟玩法:送貨 / 出租 / 賽車(自由/聯機,劇情內不加) =====
+      const JOB_POINTS = [
+        { name: '霁哥銀行', x: 81, z: -40 }, { name: '夜總會', x: -27, z: 93 }, { name: '霁哥大酒店', x: 27, z: -68 },
+        { name: '信義財經中心', x: 73, z: -64 }, { name: '車庫', x: 58, z: 27 }, { name: '中央公園', x: 27, z: 27 },
+        { name: '美食廣場', x: -81, z: -68 }, { name: '潮流商場', x: -81, z: 40 }, { name: '海濱酒店', x: 81, z: 68 },
+        { name: '碼頭', x: 112, z: 27 }, { name: '西門', x: -108, z: 0 }, { name: '銅鑼灣', x: 0, z: 108 },
+        { name: '尖沙咀', x: 108, z: -54 }, { name: '蘭桂坊', x: -54, z: 108 }, { name: '高雄愛河', x: -108, z: -108 },
+      ];
+      let job = null; // {kind,phase,target,deadline,reward,passenger,cpIdx,startAt,fee}
+      let jobRing = null;
+      function jobAllowed() { return state.gameMode !== 'story' && !state.contentLocked; }
+      function jobBanner(text) {
+        const el = document.getElementById('job-banner');
+        if (!text) { el.style.display = 'none'; return; }
+        el.style.display = 'block'; el.innerHTML = text;
+      }
+      function jobTargetArrow(t) {
+        const dx = t.x - state.playerPos.x, dz = t.z - state.playerPos.z;
+        const dist = Math.round(Math.hypot(dx, dz));
+        const ang = Math.atan2(dx, dz) - (state.camYaw || 0);
+        return '<span style="display:inline-block;transform:rotate(' + (-ang) + 'rad);color:#f5c542;">⬆</span> ' + dist + 'm';
+      }
+      function setJobTarget(t) {
+        state.navMarker = { x: t.x, z: t.z };
+        if (!jobRing) {
+          jobRing = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 7, 24, 1, true),
+            new THREE.MeshBasicMaterial({ color: 0xf5c542, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+          scene.add(jobRing);
+        }
+        jobRing.position.set(t.x, 3.5, t.z); jobRing.visible = true;
+      }
+      function clearJob(msg) {
+        if (job && job.passenger) scene.remove(job.passenger);
+        job = null; state.navMarker = null;
+        if (jobRing) jobRing.visible = false;
+        jobBanner(null);
+        if (msg) showToast(msg);
+        refreshJobUI();
+      }
+      function refreshJobUI() {
+        const el = document.getElementById('job-status');
+        if (el) el.textContent = job ? '進行中：' + job.label : (jobAllowed() ? '送貨/出租/賽車，努力幾小時能買中檔車' : '🔒 通關劇情後在自由/聯機模式開啟');
+        const rb = document.getElementById('race-best');
+        if (rb) rb.textContent = '🏆 賽車最佳成績：' + (accountUser && accountUser.raceBest ? (accountUser.raceBest / 1000).toFixed(1) + ' 秒' : '—');
+      }
+      window.__refreshJobUI = refreshJobUI;
+      function pickPoint(exclude) {
+        let p; do { p = JOB_POINTS[Math.floor(Math.random() * JOB_POINTS.length)]; } while (exclude && p === exclude);
+        return p;
+      }
+      function startDelivery() {
+        if (!jobAllowed()) { showToast('🔒 賺錢玩法在自由/聯機模式開啟（通關劇情後）'); return; }
+        if (job) { showToast('已有進行中的任務，先完成或取消'); return; }
+        const from = pickPoint(null), to = pickPoint(from);
+        const dist = Math.hypot(to.x - from.x, to.z - from.z);
+        const reward = Math.min(300000, Math.round((30000 + dist * 900) / 1000) * 1000);
+        job = { kind: 'delivery', label: '📦 送貨', phase: 'pickup', from, to, target: from, reward,
+          deadline: performance.now() + (dist / 7 + 60) * 1000 };
+        setJobTarget(from); togglePhone(false);
+        showToast('📦 接單！去「' + from.name + '」取貨，再送到「' + to.name + '」，報酬 $' + reward.toLocaleString());
+        refreshJobUI();
+      }
+      function spawnPassengerAt(p) {
+        const built = buildHumanoid([0xfacc15, 0x38bdf8, 0xec4899, 0x4ade80][Math.floor(Math.random() * 4)], 0x334155, false);
+        built.group.position.set(p.x + 2, terrainHeightAt(p.x + 2, p.z), p.z);
+        built.group.rotation.y = Math.random() * 6.28;
+        scene.add(built.group);
+        return built.group;
+      }
+      function startTaxi() {
+        if (!jobAllowed()) { showToast('🔒 賺錢玩法在自由/聯機模式開啟（通關劇情後）'); return; }
+        if (job) { showToast('已有進行中的任務，先完成或取消'); return; }
+        let taxi = cars.find(c => c.isTaxi && !c.dead);
+        if (!taxi) taxi = addCar(state.playerPos.x + 7, state.playerPos.z, 0, '計程車', 0xf7c948, 15, false, true, false, 'taxi');
+        taxi.aiDrive = false; taxi.speed = 0;
+        taxi.mesh.position.set(state.playerPos.x + 7, 0, state.playerPos.z);
+        const from = pickPoint(null), to = pickPoint(from);
+        job = { kind: 'taxi', label: '🚕 出租', phase: 'pickup', from, to, target: from, passenger: spawnPassengerAt(from) };
+        setJobTarget(from); togglePhone(false);
+        showToast('🚕 出租車已停在你旁邊，上車去「' + from.name + '」接乘客');
+        refreshJobUI();
+      }
+      const RACE_CPS = [ { x: 54, z: 0 }, { x: 54, z: -54 }, { x: -54, z: -54 }, { x: -54, z: 54 }, { x: 54, z: 54 }, { x: 54, z: 0 } ];
+      function startRace() {
+        if (!jobAllowed()) { showToast('🔒 賺錢玩法在自由/聯機模式開啟（通關劇情後）'); return; }
+        if (job) { showToast('已有進行中的任務，先完成或取消'); return; }
+        if (state.cash < 50000) { showToast('報名費 $50,000，現金不足'); return; }
+        addCash(-50000);
+        job = { kind: 'race', label: '🏁 賽車', phase: 'toStart', cpIdx: 0, target: RACE_CPS[0], startAt: 0 };
+        setJobTarget(RACE_CPS[0]); togglePhone(false);
+        showToast('🏁 已報名！開車到起點光圈（東邊大路），穿過光圈開始計時，依箭頭跑完全程');
+        refreshJobUI();
+      }
+      async function finishRace(ms) {
+        const sec = ms / 1000;
+        const prize = Math.max(100000, Math.min(800000, Math.round(400000 + (90 - sec) * 5000)));
+        addCash(prize);
+        const doneJob = job; job = null; state.navMarker = null; if (jobRing) jobRing.visible = false; jobBanner(null); // 先清任務,防tick重複結算
+        let bestText = '';
+        try {
+          const r = await fetch('/api/race', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ timeMs: Math.round(ms) }) });
+          const data = await r.json().catch(() => ({}));
+          if (r.ok && accountUser) { accountUser.raceBest = data.raceBest; bestText = '，最佳 ' + (data.raceBest / 1000).toFixed(1) + ' 秒'; }
+        } catch (e) {}
+        window.__lastJob = { kind: 'race', sec, prize, cash: state.cash };
+        showToast('🏁 完賽 ' + sec.toFixed(1) + ' 秒！獎金 $' + prize.toLocaleString() + ' 入賬' + bestText);
+        refreshJobUI();
+      }
+      window.__jobTick = (dt) => {
+        if (!job) return;
+        if (jobRing && jobRing.visible) jobRing.rotation.y += dt * 2;
+        const t = job.target;
+        const dist = Math.hypot(state.playerPos.x - t.x, state.playerPos.z - t.z);
+        if (job.kind === 'delivery') {
+          const left = Math.max(0, Math.round((job.deadline - performance.now()) / 1000));
+          jobBanner('📦 ' + (job.phase === 'pickup' ? '去「' + job.from.name + '」取貨' : '送到「' + job.to.name + '」') +
+            ' · 報酬 $' + job.reward.toLocaleString() + ' · 剩 ' + left + 's · ' + jobTargetArrow(t));
+          if (left <= 0) { clearJob('📦 送貨超時，訂單取消'); return; }
+          if (dist < 6) {
+            if (job.phase === 'pickup') {
+              job.phase = 'dropoff'; job.target = job.to; setJobTarget(job.to);
+              showToast('📦 取貨成功！送到「' + job.to.name + '」');
+            } else {
+              const reward = job.reward; addCash(reward);
+              window.__lastJob = { kind: 'delivery', reward, cash: state.cash };
+              clearJob('📦 送達！報酬 $' + reward.toLocaleString() + ' 入賬');
+            }
+          }
+        } else if (job.kind === 'taxi') {
+          const inTaxi = state.inCar && state.inCar.isTaxi;
+          jobBanner('🚕 ' + (!inTaxi ? '先上出租車！' : job.phase === 'pickup' ? '去「' + job.from.name + '」接乘客' : '送乘客到「' + job.to.name + '」') + ' · ' + jobTargetArrow(t));
+          if (inTaxi && dist < 7) {
+            if (job.phase === 'pickup') {
+              if (job.passenger) { scene.remove(job.passenger); job.passenger = null; }
+              job.phase = 'dropoff'; job.target = job.to; setJobTarget(job.to);
+              showToast('🧑 乘客上車：「師傅，去' + job.to.name + '，快一點！」');
+            } else {
+              const trip = Math.hypot(job.to.x - job.from.x, job.to.z - job.from.z);
+              const fare = Math.round((8000 + trip * 450) / 100) * 100;
+              const tip = Math.round(fare * Math.random() * 0.5 / 100) * 100;
+              addCash(fare + tip);
+              window.__lastJob = { kind: 'taxi', fare, tip, cash: state.cash };
+              const from = pickPoint(null), to = pickPoint(from);
+              job.from = from; job.to = to; job.phase = 'pickup'; job.target = from;
+              job.passenger = spawnPassengerAt(from); setJobTarget(from);
+              showToast('🚕 到達！車費 $' + fare.toLocaleString() + ' + 小費 $' + tip.toLocaleString() + ' 入賬。下一位乘客在「' + from.name + '」（手機可取消）');
+            }
+          }
+        } else if (job.kind === 'race') {
+          const elapsed = job.startAt ? (performance.now() - job.startAt) / 1000 : 0;
+          jobBanner('🏁 ' + (job.phase === 'toStart' ? '開到起點光圈開始計時' : '檢查點 ' + job.cpIdx + '/' + (RACE_CPS.length - 1) + ' · ' + elapsed.toFixed(1) + 's') + ' · ' + jobTargetArrow(t));
+          if (state.inCar && dist < 7) {
+            if (job.phase === 'toStart') {
+              job.phase = 'racing'; job.startAt = performance.now(); job.cpIdx = 1;
+              job.target = RACE_CPS[1]; setJobTarget(RACE_CPS[1]);
+              showToast('🏁 計時開始！衝！');
+            } else if (job.cpIdx >= RACE_CPS.length - 1) {
+              finishRace(performance.now() - job.startAt);
+            } else {
+              job.cpIdx++; job.target = RACE_CPS[job.cpIdx]; setJobTarget(job.target);
+              showToast('🏁 檢查點 ' + (job.cpIdx - 1) + ' 通過，' + elapsed.toFixed(1) + 's');
+            }
+          }
+        }
+      };
+      window.__jobState = () => job;
+      bindTap(document.getElementById('btn-job-delivery'), startDelivery);
+      bindTap(document.getElementById('btn-job-taxi'), startTaxi);
+      bindTap(document.getElementById('btn-job-race'), startRace);
+      bindTap(document.getElementById('btn-job-cancel'), () => { if (job) clearJob('任務已取消'); else showToast('沒有進行中的任務'); });
 
       async function warehouseBuy(item) {
         if (state.cash < item.price) { venueMsg('現金不足 $' + item.price.toLocaleString()); return; }
@@ -8694,6 +9446,16 @@
       }
       window.__openWarehouse = openWarehouse;
 
+      function bookHotelRoom(room) {
+        if (state.cash < room.price) { venueMsg('現金不足 $' + room.price.toLocaleString()); return; }
+        addCash(-room.price);
+        state.hotelCard = { tier: room.tier, name: room.name, roomNo: room.roomNo, floor: room.floor, price: room.price };
+        closeVenue();
+        AudioSys.playPickup();
+        showToast('🛎️ 開房成功！' + room.name + ' ' + room.roomNo + ' 房卡到手，去東邊電梯刷卡上' + room.floor + '樓');
+        showLocationBanner('霁哥大酒店 · ' + room.name + ' ' + room.roomNo);
+      }
+      window.__bookHotelRoom = bookHotelRoom;
       function openVenueSpot(spot) {
         const hour = state.gameTimeMinutes / 60;
         const night = hour >= 19 || hour < 6;
@@ -8720,22 +9482,41 @@
         } else if (spot.kind === 'club-dance') {
           openDance();
         } else if (spot.kind === 'hotel-desk') {
-          openVenue('🛎️ 霁哥大酒店前台', '接待小林：「歡迎光臨！開房睡到明早八點，回滿血，房間隨您挑。」');
-          venueRow('🛏️', '標準間', '睡到明早08:00 · 回滿血', '$2,000 開房', () => sleepActivity('標準間', '🛏️', 2000), state.cash < 2000);
-          venueRow('🌃', '豪華套房', '高層海景+早餐 · 睡到明早08:00 · 回滿血', '$8,000 開房', () => sleepActivity('豪華套房', '🌃', 8000), state.cash < 8000);
-          venueRow('👑', '總統套房', '頂層全景+管家 · 睡到明早08:00 · 回滿血', '$20,000 開房', () => sleepActivity('總統套房', '👑', 20000), state.cash < 20000);
-        } else if (spot.kind === 'finance-elevator') {
-          openVenue('🛗 信義財經中心電梯', '保安：「電梯直達樓頂停機坪，風景一流。樓頂可以跳傘，也能乘電梯下來。」');
-          venueRow('🏙️', '上樓頂', '信義財經中心樓頂（32米）', '乘電梯上樓', () => {
-            closeVenue();
-            state.insideName = null;
-            state.playerPos.set(73, 32.05, -81);
-            state.playerVelY = 0; state.onGround = true;
-            state.doorCooldownUntil = performance.now() + 1400;
-            playerMesh.position.copy(state.playerPos);
-            showLocationBanner('信義財經中心 · 樓頂');
-            showToast('🛗 到樓頂了！按跳躍鍵跳傘，或走近樓頂電梯口下樓');
+          const card = state.hotelCard;
+          openVenue('🛎️ 霁哥大酒店前台', card
+            ? '接待小林：「您已開了' + card.name + ' ' + card.roomNo + '（' + card.floor + '樓），房卡在手，去東邊電梯刷卡上樓吧。點床睡覺才到明早，不睡也能下樓。」'
+            : '接待小林：「歡迎光臨！開房拿房卡，自己乘電梯上客房，進房自由活動，點床睡覺才到明早八點回滿血。」');
+          for (const room of HOTEL_ROOMS) {
+            venueRow(room.tier === 'president' ? '👑' : room.tier === 'deluxe' ? '🌃' : '🛏️',
+              room.name + ' ' + room.roomNo + '（' + room.floor + '樓）',
+              '拿房卡乘電梯上樓 · 進房點床睡到明早08:00回滿血',
+              '$' + room.price.toLocaleString() + ' 開房拿房卡',
+              () => bookHotelRoom(room), state.cash < room.price);
+          }
+          if (card) venueRow('↩️', '退房', '交回房卡，房間失效', '退房', () => {
+            state.hotelCard = null; closeVenue(); showToast('🏨 已退房，房卡交回前台');
           }, false);
+        } else if (spot.kind === 'hotel-elevator') {
+          if (!state.hotelCard) {
+            openVenue('🛗 酒店電梯', '門童阿福：「先生，電梯要刷房卡。先到前台開房拿房卡，再來乘電梯上客房。」');
+            venueRow('🛎️', '去前台開房', '標準間$2,000起', '知道了', closeVenue, false);
+          } else { closeVenue(); startHotelElevator('up'); }
+        } else if (spot.kind === 'hotel-elevator-down') {
+          closeVenue(); startHotelElevator('down');
+        } else if (spot.kind === 'hotel-bed') {
+          const room = spot.room;
+          openVenue('🛏️ ' + room.name + ' ' + room.roomNo, '床鋪好了，落地窗外是龍城夜景。現在 🕐 ' + formatClock(state.gameTimeMinutes) + '，睡覺才推進到明早08:00回滿血；不睡可以繼續逛或下樓。');
+          venueRow('😴', '上床睡覺', '睡到明早08:00 · 回滿血 · 睡完自動退房', '睡覺', () => {
+            const mins = minutesToMorning();
+            timedActivity({ name: room.name + '睡覺', icon: '😴', heal: 100, eat: 4, gt: mins, verb: '睡覺',
+              startText: '😴 躺下睡覺，睡到明早 08:00（回滿血）…',
+              doneText: '🌅 睡醒了！' + room.name + '一夜好眠，滿血復活，已自動退房',
+              onDone: () => { state.hotelCard = null; } });
+          }, false);
+          venueRow('🚶', '先不睡', '繼續在房間逛逛', '好的', closeVenue, false);
+        } else if (spot.kind === 'finance-elevator') {
+          closeVenue();
+          startElevator('up');
         } else if (spot.kind === 'villa-sleep') {
           openVenue('🛏️ 海島別墅臥室', '管家阿珍：「床鋪好了，聽著海浪睡最香。」');
           venueRow('😴', '午睡2小時', '回血+50 · 推進2小時', '免費午睡', () => {
@@ -8745,18 +9526,22 @@
           venueRow('🌙', '睡到明早', '睡到明早08:00 · 回滿血', '免費過夜', () => sleepActivity('海島別墅', '🏝️', 0), false);
         } else if (spot.kind === 'warehouse-shop') {
           openWarehouse();
+        } else if (spot.kind === 'casino-chips') {
+          openChipsExchange();
         } else if (spot.kind === 'casino-slots' || spot.kind === 'casino-dice') {
           openCasino(spot.kind);
         }
       }
       window.__openVenueSpot = openVenueSpot;
-      document.getElementById('btn-close-venue').addEventListener('click', closeVenue);
-      document.getElementById('venue-modal').addEventListener('click', e => { if (e.target.id === 'venue-modal') closeVenue(); });
+      bindTap(document.getElementById('btn-close-venue'), closeVenue);
+      document.getElementById('venue-modal').addEventListener('click', e => { if (e.target.id === 'venue-modal' && performance.now() - (window.__tapFiredAt || 0) > 900) closeVenue(); });
 
       // ---- 室內互動點:走近櫃檯/ATM 出現按鈕 ----
       let nearSpot = null;
+      let lastNearKey = null;
       function checkInteriorSpots() {
         const btn = document.getElementById('interact-menu-btn');
+        if (state.elevator) { nearSpot = null; btn.style.display = 'none'; lastNearKey = null; return; }
         nearSpot = null;
         if (state.insideName && !state.inCar && !state.wasted) {
           for (const spot of interiorSpots) {
@@ -8764,15 +9549,20 @@
             if (Math.hypot(state.playerPos.x - spot.x, state.playerPos.z - spot.z) < 3.2) { nearSpot = spot; break; }
           }
         }
-        // 信義財經中心樓頂:走近電梯口可下樓
-        if (!nearSpot && !state.insideName && !state.inCar && !state.wasted &&
-            state.playerPos.y > 30 && Math.hypot(state.playerPos.x - 73, state.playerPos.z - (-81)) < 4.5) {
-          nearSpot = { kind: 'elevator-down', label: '🛗 乘電梯下樓（回大堂）' };
+        // 信義財經中心樓頂:走近電梯間門口可下樓(東北角電梯間,不擋劇情降落點/接頭人)
+        if (!nearSpot && !state.insideName && !state.inCar && !state.wasted && !state.contentLocked &&
+            state.playerPos.y > 30 && state.playerPos.y < 34 &&
+            Math.hypot(state.playerPos.x - 73.4, state.playerPos.z - (-90)) < 3.4) {
+          nearSpot = { kind: 'elevator-down', label: '🛗 乘電梯下樓（回大堂）[E]' };
         }
-        if (nearSpot) { btn.textContent = nearSpot.label; btn.style.display = 'block'; }
-        else btn.style.display = 'none';
+        if (nearSpot) {
+          btn.textContent = nearSpot.label.includes('[E]') ? nearSpot.label : nearSpot.label + ' [E]';
+          btn.style.display = 'block';
+          const key = nearSpot.kind + '|' + nearSpot.label;
+          if (key !== lastNearKey) { lastNearKey = key; exitPointerLockSafe(); } // 桌面釋放滑鼠,按鈕可直接點
+        } else { btn.style.display = 'none'; lastNearKey = null; }
         // 室內燈光只在玩家進入該建築時開啟(省手機幀率)
-        for (const def of enterables) if (def.lights) for (const l of def.lights) l.visible = state.insideName === def.name;
+        for (const def of enterables) if (def.lights) for (const l of def.lights) l.visible = state.insideName === def.name || (def.lightNames || []).includes(state.insideName);
         // 場所動畫:舞池地磚閃爍/燈球旋轉/激光/跳舞客人/老虎機燈
         const vt = performance.now() / 1000;
         const vHour = state.gameTimeMinutes / 60;
@@ -8800,22 +9590,19 @@
         }
       }
       window.__checkInteriorSpots = checkInteriorSpots;
-      document.getElementById('interact-menu-btn').addEventListener('click', () => {
-        if (!nearSpot) return;
-        if (nearSpot.kind === 'bank') toggleBankPanel(true, nearSpot.where);
-        else if (nearSpot.kind === 'food') openFoodMenu(nearSpot.def);
-        else if (nearSpot.kind === 'elevator-down') {
-          const def = enterables.find(e => e.kind === 'finance');
-          state.insideName = def.name;
-          state.playerPos.set(def.inside.x, 0, def.inside.z + 2.4);
-          state.playerVelY = 0;
-          state.doorCooldownUntil = performance.now() + 1400;
-          playerMesh.position.copy(state.playerPos);
-          showLocationBanner(def.name);
-          showToast('🛗 回到財經中心大堂');
-        }
-        else openVenueSpot(nearSpot);
-      });
+      function triggerInteract() {
+        if (!nearSpot || state.elevator || state.paused) return;
+        const spot = nearSpot;
+        if (spot.kind === 'bank') toggleBankPanel(true, spot.where);
+        else if (spot.kind === 'food') openFoodMenu(spot.def);
+        else if (spot.kind === 'finance-elevator') startElevator('up');
+        else if (spot.kind === 'elevator-down') startElevator('down');
+        else if (spot.kind === 'hotel-elevator' && state.hotelCard) startHotelElevator('up');
+        else if (spot.kind === 'hotel-elevator-down') startHotelElevator('down');
+        else openVenueSpot(spot);
+      }
+      window.__triggerInteract = triggerInteract;
+      bindTap(document.getElementById('interact-menu-btn'), triggerInteract);
 
       window.addEventListener('beforeunload', () => {
         if (!accountUser || lastSyncedCash === null) return;
