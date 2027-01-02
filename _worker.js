@@ -273,8 +273,7 @@ export default {
     if (path === "/api/race" && method === "POST") {
       const me = await currentUser(request, env);
       if (!me) return err("请先登录", 401);
-      const body = await request.json().catch(() => ({}));
-      const timeMs = Math.floor(Number(body.timeMs) || 0);
+      const timeMs = Math.floor(Number(body.timeMs) || 0); // body 已在入口预解析
       if (timeMs < 20000 || timeMs > 600000) return err("成绩无效");
       await env.DB.prepare("UPDATE users SET race_best = ? WHERE id = ? AND (race_best IS NULL OR race_best > ?)").bind(timeMs, me.id, timeMs).run();
       const u = await env.DB.prepare("SELECT race_best FROM users WHERE id = ?").bind(me.id).first();
