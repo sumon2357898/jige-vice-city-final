@@ -54,12 +54,16 @@ async function ensureSchema(env) {
     try { await env.DB.prepare(`ALTER TABLE presence ADD COLUMN ${col}`).run(); } catch {}
   }
   // 现金服务器存档 + 兑换码 527788(无敌解锁,每账号一次)
-  for (const col of ["cash INTEGER NOT NULL DEFAULT 500", "god_unlocked INTEGER NOT NULL DEFAULT 0", "redeemed INTEGER NOT NULL DEFAULT 0", "mission_idx INTEGER NOT NULL DEFAULT 0", "story_done INTEGER NOT NULL DEFAULT 0", "fuel_cans INTEGER NOT NULL DEFAULT 0", "boat_owned INTEGER NOT NULL DEFAULT 0", "heli_owned INTEGER NOT NULL DEFAULT 0", "boat_fuel INTEGER NOT NULL DEFAULT 0", "heli_fuel INTEGER NOT NULL DEFAULT 0", "boat_count INTEGER NOT NULL DEFAULT 0", "heli_count INTEGER NOT NULL DEFAULT 0"]) {
+  for (const col of ["cash INTEGER NOT NULL DEFAULT 500", "god_unlocked INTEGER NOT NULL DEFAULT 0", "redeemed INTEGER NOT NULL DEFAULT 0", "mission_idx INTEGER NOT NULL DEFAULT 0", "story_done INTEGER NOT NULL DEFAULT 0", "fuel_cans INTEGER NOT NULL DEFAULT 0", "boat_owned INTEGER NOT NULL DEFAULT 0", "heli_owned INTEGER NOT NULL DEFAULT 0", "boat_fuel INTEGER NOT NULL DEFAULT 0", "heli_fuel INTEGER NOT NULL DEFAULT 0", "boat_count INTEGER NOT NULL DEFAULT 0", "heli_count INTEGER NOT NULL DEFAULT 0", "ever_cleared INTEGER NOT NULL DEFAULT 0"]) {
     try { await env.DB.prepare(`ALTER TABLE users ADD COLUMN ${col}`).run(); } catch {}
   }
   // 船/直升机多辆:旧布尔迁移为数量(已有船/飞机 -> 数量 1,不清零)
   try { await env.DB.prepare("UPDATE users SET boat_count = 1 WHERE boat_owned = 1 AND boat_count = 0").run(); } catch {}
   try { await env.DB.prepare("UPDATE users SET heli_count = 1 WHERE heli_owned = 1 AND heli_count = 0").run(); } catch {}
+  // 模式门控:ever_cleared=曾经通关一次(永久,剧情重置不清);已通关存档迁移置位
+  try { await env.DB.prepare("UPDATE users SET ever_cleared = 1 WHERE story_done = 1 AND ever_cleared = 0").run(); } catch {}
+  // Muse陪玩要联机陪玩,直接放行解锁
+  try { await env.DB.prepare("UPDATE users SET ever_cleared = 1 WHERE username = 'Muse陪玩' AND ever_cleared = 0").run(); } catch {}
   schemaReady = true;
 }
 
@@ -117,10 +121,10 @@ async function currentUser(request, env) {
   const token = readCookie(request, COOKIE);
   if (!token) return null;
   const row = await env.DB.prepare(
-    "SELECT u.id, u.username, u.cash, u.god_unlocked, u.mission_idx, u.story_done, u.fuel_cans, u.boat_owned, u.heli_owned, u.boat_count, u.heli_count, u.boat_fuel, u.heli_fuel, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?"
+    "SELECT u.id, u.username, u.cash, u.god_unlocked, u.mission_idx, u.story_done, u.fuel_cans, u.boat_owned, u.heli_owned, u.boat_count, u.heli_count, u.boat_fuel, u.heli_fuel, u.ever_cleared, u.redeemed, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?"
   ).bind(token).first();
   if (!row || row.expires_at < Date.now()) return null;
-  return { id: row.id, username: row.username, cash: row.cash, godUnlocked: !!row.god_unlocked, missionIdx: row.mission_idx || 0, storyDone: !!row.story_done, ownedCars: await ownedCarKeys(env, row.id), fuelCans: row.fuel_cans || 0, boatOwned: (row.boat_count || 0) > 0, heliOwned: (row.heli_count || 0) > 0, boatCount: row.boat_count || 0, heliCount: row.heli_count || 0, boatFuel: row.boat_fuel || 0, heliFuel: row.heli_fuel || 0 };
+  return { id: row.id, username: row.username, cash: row.cash, godUnlocked: !!row.god_unlocked, missionIdx: row.mission_idx || 0, storyDone: !!row.story_done, ownedCars: await ownedCarKeys(env, row.id), fuelCans: row.fuel_cans || 0, boatOwned: (row.boat_count || 0) > 0, heliOwned: (row.heli_count || 0) > 0, boatCount: row.boat_count || 0, heliCount: row.heli_count || 0, boatFuel: row.boat_fuel || 0, heliFuel: row.heli_fuel || 0, everCleared: !!row.ever_cleared, modesUnlocked: !!(row.ever_cleared || row.story_done || row.god_unlocked || row.redeemed) };
 }
 
 async function startSession(env, userId) {
@@ -189,20 +193,20 @@ export default {
         return err("这个用户名已被注册，换一个或直接登录", 409);
       }
       const token = await startSession(env, r.meta.last_row_id);
-      return json({ ok: true, user: { id: r.meta.last_row_id, username, cash: 100000, godUnlocked: false, missionIdx: 0, storyDone: false, ownedCars: [], fuelCans: 0, boatOwned: false, heliOwned: false, boatCount: 0, heliCount: 0, boatFuel: 0, heliFuel: 0 } }, 200,
+      return json({ ok: true, user: { id: r.meta.last_row_id, username, cash: 100000, godUnlocked: false, missionIdx: 0, storyDone: false, ownedCars: [], fuelCans: 0, boatOwned: false, heliOwned: false, boatCount: 0, heliCount: 0, boatFuel: 0, heliFuel: 0, everCleared: false, modesUnlocked: false } }, 200,
         { "set-cookie": sessionCookie(token) });
     }
 
     if (path === "/api/login" && method === "POST") {
       const username = String(body.username || "").trim();
       const password = String(body.password || "");
-      const u = await env.DB.prepare("SELECT id, username, pass_hash, salt, cash, god_unlocked, mission_idx, story_done, fuel_cans, boat_owned, heli_owned, boat_count, heli_count, boat_fuel, heli_fuel FROM users WHERE username = ?")
+      const u = await env.DB.prepare("SELECT id, username, pass_hash, salt, cash, god_unlocked, mission_idx, story_done, fuel_cans, boat_owned, heli_owned, boat_count, heli_count, boat_fuel, heli_fuel, ever_cleared, redeemed FROM users WHERE username = ?")
         .bind(username).first();
       if (!u || (await sha256Hex(u.salt + ":" + password)) !== u.pass_hash) {
         return err("用户名或密码不对", 401);
       }
       const token = await startSession(env, u.id);
-      return json({ ok: true, user: { id: u.id, username: u.username, cash: u.cash, godUnlocked: !!u.god_unlocked, missionIdx: u.mission_idx || 0, storyDone: !!u.story_done, ownedCars: await ownedCarKeys(env, u.id), fuelCans: u.fuel_cans || 0, boatOwned: (u.boat_count || 0) > 0, heliOwned: (u.heli_count || 0) > 0, boatCount: u.boat_count || 0, heliCount: u.heli_count || 0, boatFuel: u.boat_fuel || 0, heliFuel: u.heli_fuel || 0 } }, 200,
+      return json({ ok: true, user: { id: u.id, username: u.username, cash: u.cash, godUnlocked: !!u.god_unlocked, missionIdx: u.mission_idx || 0, storyDone: !!u.story_done, ownedCars: await ownedCarKeys(env, u.id), fuelCans: u.fuel_cans || 0, boatOwned: (u.boat_count || 0) > 0, heliOwned: (u.heli_count || 0) > 0, boatCount: u.boat_count || 0, heliCount: u.heli_count || 0, boatFuel: u.boat_fuel || 0, heliFuel: u.heli_fuel || 0, everCleared: !!u.ever_cleared, modesUnlocked: !!(u.ever_cleared || u.story_done || u.god_unlocked || u.redeemed) } }, 200,
         { "set-cookie": sessionCookie(token) });
     }
 
@@ -229,7 +233,7 @@ export default {
         "UPDATE users SET cash = MIN(999999999, cash + 100000000), god_unlocked = 1, redeemed = 1 WHERE id = ?"
       ).bind(me.id).run();
       const u = await env.DB.prepare("SELECT cash FROM users WHERE id = ?").bind(me.id).first();
-      return json({ ok: true, cash: u.cash, godUnlocked: true });
+      return json({ ok: true, cash: u.cash, godUnlocked: true, modesUnlocked: true });
     }
 
     if (path === "/api/cash" && method === "POST") {
@@ -345,13 +349,14 @@ export default {
       const me = await currentUser(request, env);
       if (!me) return err("请先登录", 401);
       if (body.reset) {
+        // 重置只清进度;ever_cleared(通关过一次)永久保留,自由/联机不重新上锁
         await env.DB.prepare("UPDATE users SET mission_idx = 0, story_done = 0 WHERE id = ?").bind(me.id).run();
-        return json({ ok: true, missionIdx: 0, storyDone: false });
+        return json({ ok: true, missionIdx: 0, storyDone: false, everCleared: me.everCleared, modesUnlocked: me.modesUnlocked });
       }
       const idx = Math.max(0, Math.min(30, Math.round(num(body.missionIdx))));
-      const done = body.storyDone ? 1 : 0;
-      await env.DB.prepare("UPDATE users SET mission_idx = ?, story_done = ? WHERE id = ?").bind(idx, done, me.id).run();
-      return json({ ok: true, missionIdx: idx, storyDone: !!done });
+      const done = (body.storyDone || idx >= 20) ? 1 : 0;
+      await env.DB.prepare("UPDATE users SET mission_idx = ?, story_done = ?, ever_cleared = MAX(ever_cleared, ?) WHERE id = ?").bind(idx, done, done, me.id).run();
+      return json({ ok: true, missionIdx: idx, storyDone: !!done, everCleared: !!(me.everCleared || done), modesUnlocked: !!(me.modesUnlocked || done) });
     }
 
     if (path === "/api/leave" && method === "POST") {
